@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      POSTGRES_DB: zmina
+      POSTGRES_USER: zmina
+      # Одноразова база, яка існує лише під час перевірки.
+      POSTGRES_PASSWORD: ci
+    services:
+      db:
+        image: pgvector/pgvector:1.0.0-pg18
+        env:
+          POSTGRES_DB: zmina
+          POSTGRES_USER: zmina
+          POSTGRES_PASSWORD: ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U zmina"
+          --health-interval 2s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.12.5"
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run pytest
+      - run: uv run pytest -c /dev/null ../.claude/hooks
+      - run: docker build .

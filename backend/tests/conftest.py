@@ -1,0 +1,69 @@
+import os
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+
+# Тести працюють лише з окремою базою. Задаємо її до імпорту застосунку.
+TEST_DB = "zmina_test"
+os.environ["POSTGRES_DB"] = TEST_DB
+os.environ["ENVIRONMENT"] = "local"
+
+import psycopg
+import pytest
+import pytest_asyncio
+from alembic import command
+from alembic.config import Config
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+from psycopg import sql
+from sqlalchemy import text
+
+from app.core.config import BACKEND_DIR, get_settings
+from app.core.db import engine
+from app.main import create_app
+
+# Повертає всі завдання: (черга, стан).
+type Jobs = Callable[[], Awaitable[list[tuple[str, str]]]]
+
+
+@pytest.fixture(scope="session", autouse=True)
+def database() -> Iterator[None]:
+    """Створює чисту тестову базу й застосовує всі міграції."""
+    admin_conninfo = get_settings().conninfo_for("postgres")
+    with psycopg.connect(admin_conninfo, autocommit=True) as connection:
+        name = sql.Identifier(TEST_DB)
+        connection.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(name))
+        connection.execute(sql.SQL("CREATE DATABASE {}").format(name))
+    command.upgrade(Config(BACKEND_DIR / "alembic.ini"), "heads")
+    yield
+
+
+@pytest_asyncio.fixture(scope="session", autouse=True)
+async def close_engine() -> AsyncIterator[None]:
+    yield
+    await engine.dispose()
+
+
+@pytest.fixture
+def app() -> FastAPI:
+    return create_app()
+
+
+@pytest_asyncio.fixture
+async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        yield client
+
+
+@pytest_asyncio.fixture
+async def jobs() -> Jobs:
+    """Очищає чергу перед тестом і дає функцію, яка показує її вміст."""
+    async with engine.begin() as connection:
+        await connection.execute(text("TRUNCATE procrastinate_jobs CASCADE"))
+
+    async def read_jobs() -> list[tuple[str, str]]:
+        async with engine.connect() as connection:
+            rows = await connection.execute(
+                text("SELECT queue_name, status::text FROM procrastinate_jobs ORDER BY id")
+            )
+            return [(row.queue_name, row.status) for row in rows]
+
+    return read_jobs

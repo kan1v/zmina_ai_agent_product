@@ -1,0 +1,12 @@
+.env
+.DS_Store
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+node_modules/
+dist/
+.claude/settings.local.json
+.mypy_cache/
+.claude/review-state.json
+.claude/review-state.lock

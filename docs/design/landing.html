@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Зміна: ШІ-агент, який відповідає клієнтам у Telegram</title>
+<meta name="description" content="Агент відповідає клієнтам за вашими матеріалами й кличе менеджера, коли потрібна людина.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&display=swap">
+<style>
+/* Ті самі кольори, що в адмінці: зелений — відповідає агент, жовтий — відповідає людина. */
+:root{
+  --pine:#16382d; --agent:#2b8a63; --agent-bg:#dff0e6; --agent-ink:#14563b;
+  --human:#f5b921; --human-bg:#ffefc2; --human-ink:#332400;
+  --wait:#cf3f2c; --ink:#15231d; --mute:#5b6b63; --line:#d3ddd7; --field:#eff4f1;
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{font:18px/1.5 "Golos Text",system-ui,sans-serif;color:var(--ink);background:#fff}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+a{color:inherit}
+:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px var(--ink)}
+.in{max-width:1240px;margin:0 auto;padding-inline:40px}
+h1,h2{font-weight:700;letter-spacing:-.03em;line-height:1.04;text-wrap:balance}
+h1{font-size:clamp(40px,5.1vw,70px)}
+h2{font-size:clamp(32px,3.7vw,50px)}
+h3{font-size:21px;font-weight:600;line-height:1.3}
+.btn{display:inline-block;padding:15px 24px;border-radius:10px;font-weight:600;text-decoration:none;white-space:nowrap;transition:background-color .15s}
+
+/* Перший екран змінює колір разом із тим, хто веде діалог */
+.hero{background:var(--pine);color:#fff;transition:background-color .45s,color .45s}
+.hero.human{background:var(--human);color:var(--human-ink)}
+.bar{display:flex;align-items:center;gap:30px;padding-block:22px;font-size:16px}
+.bar b{font-size:25px;letter-spacing:-.02em;margin-right:auto}
+.bar a{text-decoration:none}.bar a:hover{text-decoration:underline;text-underline-offset:5px}
+.stage{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:64px;align-items:center;padding-block:52px 84px}
+.say{display:grid}.say>*{grid-area:1/1;transition:opacity .35s}
+.say p{font-size:20px;margin-top:24px;max-width:33em;opacity:.88}
+.hero .on-h,.hero.human .on-a{visibility:hidden;opacity:0}
+.hero.human .on-h{visibility:visible;opacity:1}
+.cta{display:flex;align-items:center;gap:26px;margin-top:36px;flex-wrap:wrap}
+.hero .cta .btn{background:var(--human);color:var(--human-ink)}
+.hero.human .cta .btn{background:var(--human-ink);color:#fff}
+
+.chat{background:#fff;color:var(--ink);border-radius:20px;overflow:hidden;font-size:16px;line-height:1.42}
+.chat header{padding:17px 24px;border-bottom:1px solid var(--line);font-weight:600}
+.chat header span{display:block;font-weight:400;font-size:14px;color:var(--mute)}
+.log{height:368px;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden}
+.part{border-left:7px solid var(--agent);padding:9px 24px 9px 18px;display:flex;flex-direction:column;gap:11px}
+.part.m{border-color:#c98f00}
+.msg{max-width:84%;padding:11px 15px;border-radius:4px 16px 16px 16px;background:var(--field);align-self:flex-start}
+.msg.a,.msg.h{align-self:flex-end;border-radius:16px 4px 16px 16px;background:var(--agent-bg)}
+.msg.h{background:var(--human-bg)}
+.msg small{display:block;margin-top:4px;font-size:13px;color:var(--agent-ink)}.msg.h small{color:#5c4100}
+.note{font-size:14px;color:var(--mute)}
+.hero:not(.human) .m{display:none}
+.wheel{display:flex;align-items:center;gap:16px;padding:15px 24px;background:var(--agent-ink);color:#fff;transition:background-color .45s,color .45s}
+.wheel p{flex:1}.wheel b{display:block;font-weight:600}
+.wheel button{background:var(--human);color:var(--human-ink);padding:11px 18px;border-radius:9px;font-weight:600;white-space:nowrap}
+.human .wheel{background:var(--human-bg);color:var(--human-ink)}
+.human .wheel button{background:var(--human-ink);color:#fff}
+
+section.s{padding-block:112px}
+.lead{max-width:37em;margin-top:18px;font-size:20px;color:var(--mute)}
+
+/* Матеріал, запитання, відповідь */
+.qa{margin-top:54px;width:100%;border-collapse:collapse}
+.qa th{text-align:left;font-weight:400;color:var(--mute);font-size:16px;padding:0 28px 12px 0}
+.qa td{border-top:1px solid var(--line);padding:24px 28px 24px 0;vertical-align:top}
+.qa td:first-child{width:27%;font-weight:600}
+.qa td:first-child span{display:block;font-weight:400;font-size:16px;color:var(--mute)}
+.qa td:nth-child(2){width:30%}
+.qa td:last-child{padding-right:0}
+.qa .ans{display:inline-block;background:var(--agent-bg);border-radius:4px 16px 16px 16px;padding:11px 16px;margin-top:-9px}
+
+.desk{background:var(--field);overflow:hidden}
+.desk .txt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:64px;align-items:start}
+.desk .lead{margin:0}
+.desk img{display:block;width:100%;height:auto;margin-top:52px;border-radius:16px 16px 0 0;border:1px solid var(--line);border-bottom:0}
+.desk.s{padding-bottom:0}
+
+.test{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:80px;align-items:center}
+.report{border:1px solid var(--line);border-radius:20px;padding:28px 32px 12px}
+.report>p{font-size:16px;color:var(--mute)}
+.report strong{display:block;font-size:34px;letter-spacing:-.02em;line-height:1.2;margin-bottom:16px}
+.report ul{list-style:none;padding:0}
+.report li{border-top:1px solid var(--line);padding:15px 0;display:grid;grid-template-columns:22px 1fr;gap:13px}
+.report li::before{content:"";width:13px;height:13px;border-radius:50%;background:var(--agent);margin-top:7px}
+.report li.bad::before{background:var(--wait)}
+.report span{display:block;font-size:16px;color:var(--mute)}
+
+.start{background:var(--human);color:var(--human-ink)}
+.steps{list-style:none;counter-reset:s;padding:0;margin-top:50px;display:grid;grid-template-columns:repeat(4,1fr);gap:36px}
+.steps li{counter-increment:s;border-top:3px solid var(--human-ink);padding-top:17px}
+.steps li::before{content:counter(s);font-size:32px;font-weight:700;line-height:1;display:block;margin-bottom:26px}
+.steps p{margin-top:7px;font-size:17px}
+
+.ask{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:64px}
+details{border-top:1px solid var(--line)}details:last-child{border-bottom:1px solid var(--line)}
+summary{padding:21px 44px 21px 0;font-size:21px;font-weight:600;cursor:pointer;list-style:none;position:relative}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";position:absolute;right:8px;top:28px;width:10px;height:10px;border:solid var(--ink);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+details[open] summary::after{transform:translateY(5px) rotate(225deg)}
+details p{padding:0 44px 24px 0;color:var(--mute);max-width:38em}
+
+.end{background:var(--pine);color:#fff}
+.end .s-in{padding-block:104px 72px;display:flex;align-items:end;justify-content:space-between;gap:48px}
+.end h2{max-width:13em}.end .btn{background:var(--human);color:var(--human-ink)}
+.foot{border-top:1px solid #2e5648;padding-block:26px;display:flex;gap:30px;font-size:16px;color:#c3d5cc}.foot b{margin-right:auto;color:#fff}
+
+@media (max-width:960px){
+  .stage,.test,.ask,.desk .txt{grid-template-columns:minmax(0,1fr);gap:40px}
+  .steps{grid-template-columns:1fr 1fr}.bar a:not(.login){display:none}
+  section.s{padding-block:80px}.desk.s{padding-bottom:0}
+}
+@media (max-width:640px){
+  body{font-size:17px}.in{padding-inline:20px}.stage{padding-block:24px 48px}.say p{font-size:18px}
+  .cta .btn{width:100%;text-align:center}.log{height:392px}.wheel{padding:14px 18px;gap:12px}.wheel span{display:none}
+  .part{padding-right:16px}.steps{grid-template-columns:1fr;gap:28px}.steps li::before{margin-bottom:12px}
+  .qa,.qa tbody,.qa tr,.qa td{display:block;width:100%!important}.qa thead{display:none}
+  .qa tr{border-top:1px solid var(--line);padding:20px 0}.qa td{border:0;padding:0 0 10px}.qa .ans{margin:0}
+  .desk img{width:auto;height:430px;max-width:none;margin-left:-131px}
+  .report{padding:22px 20px 8px}.end .s-in{flex-direction:column;align-items:start;padding-block:72px 48px}.foot{flex-wrap:wrap}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="hero" id="hero">
+  <nav class="bar in"><b>Зміна</b><a href="#knows">Що вміє</a><a href="#start">Як запустити</a><a href="#ask">Запитання</a><a class="login" href="admin.html">Увійти</a></nav>
+  <div class="stage in">
+    <div>
+      <div class="say" aria-live="polite">
+        <div class="on-a"><h1>Поки ви зайняті, клієнтам відповідає агент</h1><p>Він пише в Telegram, бере відповіді з ваших матеріалів і кличе менеджера, коли потрібна людина.</p></div>
+        <div class="on-h"><h1>Ви взяли діалог, і агент замовк</h1><p>Він читає листування разом із вами. Повернете діалог, і агент продовжить із того самого місця.</p></div>
+      </div>
+      <div class="cta"><a class="btn" href="#start">Створити агента</a><a href="#desk">Подивитися, як це виглядає</a></div>
+    </div>
+    <div class="chat">
+      <header>Ірина<span>Пише в Telegram</span></header>
+      <div class="log">
+        <div class="part">
+          <div class="msg">Є навушники для бігу до 2500?</div>
+          <div class="msg a">Так, у наявності дві моделі: Sonar Run за 1 890 ₴ і Sonar Air Sport за 2 390 ₴. Обидві не бояться поту.<small>Агент, за каталогом</small></div>
+          <div class="msg">А гравіювання зробите? Це на подарунок</div>
+          <div class="msg a">Уточню в менеджера, він відповість тут же.<small>Агент</small></div>
+        </div>
+        <div class="part m">
+          <div class="note">Ви взяли діалог</div>
+          <div class="msg h">Ірино, зробимо! Напишіть, який потрібен текст.<small>Менеджер</small></div>
+        </div>
+      </div>
+      <div class="wheel"><p><b id="who">Відповідає агент</b><span id="hint">Спробуйте забрати в нього діалог</span></p><button id="swap">Взяти діалог</button></div>
+    </div>
+  </div>
+</div>
+
+<main>
+<section class="s in" id="knows">
+  <h2>Відповідає за вашими матеріалами, а не з голови</h2>
+  <p class="lead">Завантажте те, що у вас уже є. Якщо відповіді там немає, агент не вигадуватиме, а покличе менеджера.</p>
+  <table class="qa">
+    <thead><tr><th>Ви завантажили</th><th>Клієнт запитав</th><th>Агент відповів</th></tr></thead>
+    <tbody>
+      <tr><td>Каталог<span>Таблиця з цінами та наявністю</span></td><td>Щось тепле для бігу взимку, до 3000?</td><td><span class="ans">Підійде термокомплект North Run за 2 690 ₴, є розміри M і L.</span></td></tr>
+      <tr><td>Файли<span>PDF, DOCX або TXT</span></td><td>Якщо не підійде, можна повернути?</td><td><span class="ans">Так, протягом 14 днів, якщо збереглися бирки.</span></td></tr>
+      <tr><td>Запитання та відповіді<span>Те, про що питають найчастіше</span></td><td>ви сьогодні до котрої</td><td><span class="ans">Сьогодні працюємо до 21:00.</span></td></tr>
+      <tr><td>Ваш сайт<span>Достатньо посилання</span></td><td>Де вас знайти?</td><td><span class="ans">Вул. Садова, 12, вхід із двору. Від метро п’ять хвилин пішки.</span></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="s desk" id="desk"><div class="in">
+  <div class="txt"><h2>Усі чати в одному вікні</h2><p class="lead">Угорі ті, хто чекає на людину. Менеджер бере діалог однією кнопкою, бачить усе листування та причину, з якої агент його покликав.</p></div>
+  <img src="screens/1-dialog-manager.png" width="2160" height="1350" alt="Вікно діалогів: ліворуч список чатів, у центрі листування, яке веде менеджер">
+</div></section>
+
+<section class="s in test">
+  <div><h2>Перевірте агента до першого клієнта</h2><p class="lead">Запишіть запитання, на які знаєте правильну відповідь. Зміна поставить їх агенту й покаже, де він помилився і чого йому забракло.</p></div>
+  <div class="report"><p>Приклад звіту</p><strong>Правильно 27 із 30</strong>
+    <ul>
+      <li><div>Скільки коштує доставка до Полтави?<span>Відповів правильно</span></div></li>
+      <li><div>Хочу повернути гроші за замовлення<span>Покликав менеджера, як і потрібно</span></div></li>
+      <li class="bad"><div>Можна оплатити частинами?<span>Не знайшов відповіді. Додайте її до матеріалів</span></div></li>
+    </ul></div>
+</section>
+
+<section class="s start" id="start"><div class="in">
+  <h2>Від реєстрації до першої відповіді</h2>
+  <ol class="steps">
+    <li><h3>Завантажте матеріали</h3><p>Файли, каталог, часті запитання або посилання на сайт.</p></li>
+    <li><h3>Задайте правила</h3><p>Як спілкуватися, чого не обіцяти й коли кликати людину.</p></li>
+    <li><h3>Поговоріть з агентом</h3><p>Напишіть йому в тестовому чаті так, як пишуть клієнти.</p></li>
+    <li><h3>Підключіть Telegram</h3><p>Створіть бота і вставте його токен. Програміст не потрібен.</p></li>
+  </ol>
+</div></section>
+
+<section class="s in ask" id="ask">
+  <h2>Запитання</h2>
+  <div>
+    <details open><summary>Що буде, якщо агент не знає відповіді?</summary><p>Він скаже клієнту, що уточнить, і покличе менеджера. Запитання потрапить до списку, де ви зможете додати на нього відповідь.</p></details>
+    <details><summary>Клієнт зрозуміє, що пише ШІ?</summary><p>Так. У привітанні агент каже, що він ШІ-помічник. Коли діалог бере менеджер, клієнту відповідає вже людина.</p></details>
+    <details><summary>Можна підключити Instagram або WhatsApp?</summary><p>Поки що лише Telegram. Instagram і WhatsApp у планах.</p></details>
+    <details><summary>Скільки менеджерів можна додати?</summary><p>Скільки потрібно. Кожен входить під своїм ім’ям, а знання та налаштування агента змінює лише адміністратор.</p></details>
+    <details><summary>Чи побачать інші компанії мої дані?</summary><p>Ні. Агент шукає відповіді лише в матеріалах вашої компанії.</p></details>
+  </div>
+</section>
+</main>
+
+<footer class="end"><div class="in">
+  <div class="s-in"><h2>Віддайте агенту запитання, на які ви відповідаєте щодня</h2><a class="btn" href="#start">Створити агента</a></div>
+  <div class="foot"><b>Зміна</b><a href="#knows">Що вміє</a><a href="#start">Як запустити</a><a href="#ask">Запитання</a><a href="admin.html">Увійти</a></div>
+</div></footer>
+
+<script>
+const hero=document.getElementById('hero'),swap=document.getElementById('swap');
+function set(human){
+  hero.classList.toggle('human',human);
+  document.getElementById('who').textContent=human?'Відповідаєте ви':'Відповідає агент';
+  document.getElementById('hint').textContent=human?'Агент читає, але мовчить':'Спробуйте забрати в нього діалог';
+  swap.textContent=human?'Повернути агенту':'Взяти діалог';
+}
+swap.onclick=()=>set(!hero.classList.contains('human'));
+if(location.hash==='#human') set(true);
+</script>
+</body>
+</html>

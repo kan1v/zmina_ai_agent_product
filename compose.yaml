@@ -1,0 +1,66 @@
+name: zmina
+
+# Спільне для всіх контейнерів із нашим кодом: один образ, різні команди.
+x-backend: &backend
+  image: zmina-backend
+  build: ./backend
+  environment:
+    ENVIRONMENT: ${ENVIRONMENT}
+    POSTGRES_HOST: db
+    POSTGRES_PORT: 5432
+    POSTGRES_DB: ${POSTGRES_DB}
+    POSTGRES_USER: ${POSTGRES_USER}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+
+services:
+  db:
+    image: pgvector/pgvector:1.0.0-pg18
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Заповніть POSTGRES_PASSWORD у файлі .env}
+    ports:
+      # Лише цей комп'ютер, з мережі база недоступна.
+      - "127.0.0.1:${POSTGRES_PORT}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Застосовує міграції й завершується. API і воркер чекають на нього.
+  migrate:
+    <<: *backend
+    command: alembic upgrade heads
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *backend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  worker:
+    <<: *backend
+    command: python -m app.worker
+    restart: unless-stopped
+    # Довше за час, який воркер дає завданням на завершення (25 секунд).
+    stop_grace_period: 30s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  db-data:

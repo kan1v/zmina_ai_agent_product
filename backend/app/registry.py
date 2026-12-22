@@ -1,0 +1,19 @@
+"""Єдине місце, де застосунок дізнається про свої модулі.
+
+Новий модуль додаємо сюди. API бере звідси ендпоінти, воркер і черга — завдання,
+міграції — моделі.
+"""
+
+from fastapi import APIRouter
+
+from app.modules.system import dev_router as system_dev_router
+from app.modules.system import router as system_router
+from app.modules.system import tasks as system_tasks
+
+ROUTERS: list[APIRouter] = [system_router.router]
+
+# Лише для ENVIRONMENT=local.
+LOCAL_ROUTERS: list[APIRouter] = [system_dev_router.router]
+
+# Сам імпорт реєструє завдання в черзі. Список потрібен, щоб їх було видно в одному місці.
+TASKS = [system_tasks]

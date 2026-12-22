@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Зміна: макет адмінки</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&display=swap">
+<style>
+/* Зелений завжди означає агента, жовтий — менеджера, червоний — клієнт чекає. */
+:root{
+  --pine:#16382d; --pine-2:#214a3d; --pine-soft:#a9c2b7;
+  --agent:#2b8a63; --agent-bg:#dff0e6; --agent-ink:#14563b;
+  --human:#f5b921; --human-bg:#ffefc2; --human-ink:#5c4100;
+  --wait:#cf3f2c; --wait-bg:#fbe4df;
+  --ink:#15231d; --mute:#5b6b63; --line:#dbe3de; --field:#eff4f1; --paper:#fff;
+}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+body{font:15px/1.45 "Golos Text",system-ui,sans-serif;color:var(--ink);background:var(--paper);height:100vh;display:grid;grid-template-columns:232px 1fr;overflow:hidden}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--human);outline-offset:2px}
+h1{font-size:27px;line-height:1.2;font-weight:600;letter-spacing:-.015em}
+h2{font-size:17px;font-weight:600;line-height:1.3}
+.mute{color:var(--mute)} .small{font-size:13px}
+.btn{height:38px;padding:0 16px;border-radius:8px;font-weight:500;background:var(--pine);color:#fff;white-space:nowrap}
+.btn:hover{background:var(--pine-2)}
+.btn.line{background:none;color:var(--ink);box-shadow:inset 0 0 0 1px #b9c7bf}
+.btn.line:hover{background:var(--field)}
+.link{color:var(--agent-ink);font-weight:500;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#9cc7b2;padding:0}
+
+/* Бічна панель */
+.side{background:var(--pine);color:#fff;padding:20px 14px 16px;display:flex;flex-direction:column;overflow:auto}
+.brand{font-size:21px;font-weight:700;letter-spacing:-.02em;padding:0 10px}
+.biz{color:var(--pine-soft);padding:0 10px;margin-bottom:24px;font-size:14px}
+.nav{display:grid;gap:2px}
+.nav a{display:flex;align-items:center;gap:11px;padding:9px 10px;border-radius:8px;color:#dbe8e1;text-decoration:none}
+.nav a:hover{background:var(--pine-2)}
+.nav a[aria-current]{background:#fff;color:var(--ink);font-weight:500}
+.nav svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.nav b{margin-left:auto;background:var(--wait);color:#fff;font-size:13px;font-weight:600;border-radius:20px;padding:0 8px}
+.shift{margin-top:auto;padding:16px 10px;border-top:1px solid #2e5648}
+.shift h2{font-size:14px;margin-bottom:8px}
+.shift li{display:flex;align-items:center;gap:9px;padding:4px 0;font-size:14px;color:#dbe8e1}
+.shift ul{list-style:none;padding:0}
+.shift i{width:4px;height:17px;border-radius:2px;background:var(--human)}
+.shift i.a{background:#5cc497}
+.shift span{margin-left:auto;color:var(--pine-soft)}
+.me{padding:14px 10px 0;border-top:1px solid #2e5648;font-size:14px}
+.me div{color:var(--pine-soft);font-size:13px}
+
+.page{display:none;overflow:hidden;height:100vh}
+.page.on{display:block}
+
+/* Діалоги */
+#chats.on{display:grid;grid-template-columns:352px minmax(0,1fr) 268px}
+.list{border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+.list header{padding:20px 20px 12px}
+.filters{display:flex;gap:3px;margin-top:14px}
+.filters button{padding:5px 8px;border-radius:20px;background:var(--field);font-size:13px;white-space:nowrap}
+.filters button[aria-pressed=true]{background:var(--ink);color:#fff}
+.rows{overflow:auto;flex:1}
+.row{display:grid;grid-template-columns:4px 1fr auto;column-gap:13px;width:100%;text-align:left;padding:12px 18px 12px 0;border-bottom:1px solid var(--line)}
+.row:hover{background:#f7faf8}
+.row.sel{background:var(--field)}
+.row i{grid-row:1/4;background:var(--agent);border-radius:0 3px 3px 0}
+.row.h i{background:var(--human)} .row.w i{background:var(--wait)}
+.row strong{font-weight:600}
+.row time{color:var(--mute);font-size:13px}
+.row p{grid-column:2/4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#35453d;font-size:14px}
+.row small{grid-column:2/4;font-size:13px;color:var(--agent-ink)}
+.row.h small{color:#7a5600} .row.w small{color:var(--wait);font-weight:500}
+
+.talk{display:flex;flex-direction:column;overflow:hidden}
+.talk>header{padding:16px 26px;border-bottom:1px solid var(--line)}
+.thread{flex:1;overflow:auto;padding:0 26px 0 0}
+/* Стрічка зміни: колір краю показує, хто вів діалог у цей момент */
+.stint{border-left:6px solid var(--agent);padding:18px 0 18px 22px;display:flex;flex-direction:column;gap:12px}
+.stint.w{border-color:var(--wait);padding-block:11px}
+.stint.h{border-color:var(--human)}
+.msg{max-width:min(74%,540px);padding:10px 14px;border-radius:4px 14px 14px 14px;background:var(--field)}
+.msg.out{align-self:flex-end;border-radius:14px 4px 14px 14px;background:var(--agent-bg)}
+.msg.me-m{background:var(--human-bg)}
+.msg footer{font-size:13px;color:var(--mute);margin-top:5px;display:flex;flex-wrap:wrap;gap:3px 12px}
+.msg.out footer{color:var(--agent-ink)} .msg.me-m footer{color:var(--human-ink)}
+.turn{font-size:14px;color:var(--mute)} .turn b{color:var(--ink);font-weight:600}
+.wheel{display:flex;align-items:center;gap:16px;padding:12px 26px;background:var(--human)}
+.wheel p{flex:1;color:#332400} .wheel b{font-weight:600}
+.wheel .btn{background:#332400}
+.talk.agent .wheel{background:var(--agent-ink)} .talk.agent .wheel p{color:#fff}
+.talk.agent .wheel .btn{background:var(--human);color:#332400}
+.compose{display:flex;gap:12px;align-items:flex-end;padding:14px 26px 18px}
+.compose textarea{flex:1;resize:none;height:62px;padding:10px 13px;border-radius:8px;border:1px solid #b9c7bf;background:#fff}
+.compose textarea:disabled{background:var(--field);border-color:var(--line)}
+.compose .btn:disabled{background:var(--line);color:var(--mute);cursor:default}
+.talk.agent .only-h,.talk:not(.agent) .only-a{display:none}
+
+.info{border-left:1px solid var(--line);padding:20px;overflow:auto;display:flex;flex-direction:column;gap:22px}
+.info h2{font-size:15px;margin-bottom:7px}
+.why{background:var(--wait-bg);border-radius:8px;padding:13px 14px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:14px}
+.kv dt{color:var(--mute)} .kv dd{margin:0;text-align:right}
+.info ol{list-style:none;padding:0;font-size:14px;display:grid;gap:8px}
+.info li{display:grid;grid-template-columns:44px 1fr} .info li span{color:var(--mute)}
+
+/* Звичайні сторінки */
+.wide.on{overflow:auto;padding:30px 40px 48px}
+.top{display:flex;align-items:flex-start;gap:24px;margin-bottom:24px}
+.top>div{flex:1} .top p{max-width:64ch;margin-top:5px;color:var(--mute)}
+.tabs{display:flex;gap:26px;border-bottom:1px solid var(--line)}
+.tabs button{padding:9px 0 11px;color:var(--mute)}
+.tabs button[aria-selected=true]{color:var(--ink);font-weight:600;box-shadow:inset 0 -3px var(--ink)}
+.tabs span{color:var(--mute);font-weight:400;margin-left:4px}
+table{border-collapse:collapse;width:100%}
+th{text-align:left;font-weight:400;color:var(--mute);font-size:14px;padding:12px 16px 8px 0}
+td{padding:13px 16px 13px 0;border-top:1px solid var(--line);vertical-align:middle}
+tbody tr:first-child td{border-top-color:#b9c7bf}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td:last-child,th:last-child{padding-right:0}
+.st{display:inline-flex;align-items:center;gap:8px}
+.st::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--agent)}
+.st.go::before{background:none;box-shadow:inset 0 0 0 2.5px var(--agent)} .st.bad::before{background:var(--wait)} .st.off::before{background:#b9c7bf}
+.kb{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:44px;align-items:start}
+.drop{margin-top:18px;border:1.5px dashed #9fb3a8;border-radius:12px;padding:20px 22px;display:flex;align-items:center;gap:18px}
+.drop p{flex:1}
+.gaps{background:var(--human-bg);border-radius:14px;padding:20px 22px 8px}
+.gaps>p{margin:5px 0 10px;color:var(--human-ink);font-size:14px}
+.gaps li{list-style:none;border-top:1px solid #ecd28a;padding:13px 0}
+.gaps ul{padding:0} .gaps li div{display:flex;justify-content:space-between;margin-top:5px;font-size:14px;color:var(--human-ink)}
+.gaps .link{color:var(--human-ink);text-decoration-color:#c99b22}
+
+#agent.on{display:grid;grid-template-columns:minmax(0,1fr) 400px;overflow:hidden}
+.set{overflow:auto;padding:30px 40px 40px}
+.block{display:grid;grid-template-columns:180px minmax(0,1fr);gap:28px;padding:22px 0;border-top:1px solid var(--line)}
+.block>div:first-child p{color:var(--mute);font-size:14px;margin-top:4px}
+.f{display:grid;gap:15px;max-width:540px}
+.f label,.lab{display:grid;gap:5px;font-weight:500}
+.f input[type=text],.f textarea{border:1px solid #b9c7bf;border-radius:8px;padding:9px 12px;width:100%;font-weight:400;resize:none}
+.two{display:flex;gap:32px;flex-wrap:wrap}
+.seg{display:inline-flex;background:var(--field);border-radius:8px;padding:3px;font-weight:400}
+.seg button{padding:5px 14px;border-radius:6px}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.check{display:flex!important;grid-template-columns:none;align-items:flex-start;gap:11px!important;font-weight:400!important}
+.check input{width:18px;height:18px;margin-top:2px;accent-color:var(--agent-ink);flex:none}
+.never{list-style:none;padding:0}
+.never li{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.never button{color:var(--mute);font-size:14px}
+.try{background:var(--field);display:flex;flex-direction:column;overflow:hidden}
+.try header{padding:30px 26px 14px;display:flex;justify-content:space-between;align-items:baseline}
+.try .flow{flex:1;overflow:auto;padding:8px 26px;display:flex;flex-direction:column;gap:12px}
+.try .msg{max-width:88%;background:#fff} .try .msg.out{background:var(--pine);color:#fff}
+.try .msg.out footer{color:var(--pine-soft)}
+.try .turn{border-left:6px solid var(--wait);padding:3px 0 3px 12px}
+.try .compose{padding:16px 26px 22px} .try .compose textarea{height:42px}
+
+.invite{background:var(--field);border-radius:14px;padding:20px 24px;margin-bottom:30px;display:grid;grid-template-columns:1fr auto;gap:14px;align-items:end;max-width:640px}
+.invite h2,.invite>p{grid-column:1/-1} .invite>p{color:var(--mute);margin-top:-10px;font-size:14px}
+.invite input{height:38px;border:1px solid #b9c7bf;border-radius:8px;padding:0 12px;width:100%;background:#fff}
+.invite .seg{background:#fff}
+.who{display:flex;align-items:center;gap:13px}
+.ava{width:38px;height:38px;border-radius:50%;background:var(--human-bg);color:var(--human-ink);display:grid;place-items:center;font-weight:600;font-size:14px;flex:none}
+.ava.a{background:var(--agent-bg);color:var(--agent-ink)}
+.ava.n{background:var(--field);color:var(--mute)}
+
+@media (max-width:1180px){#chats.on{grid-template-columns:300px minmax(0,1fr)}.info{display:none}.kb{grid-template-columns:1fr}#agent.on{display:block;overflow:auto}}
+@media (max-width:760px){
+  body{display:block;height:auto;overflow:auto}.side{padding:12px}.shift,.me,.biz{display:none}.nav{display:flex;overflow:auto}.nav a{white-space:nowrap}
+  #chats.on{display:block}.list{display:none}.talk{height:calc(100vh - 96px)}.wide.on,.set{padding:20px 16px}.page{height:auto}
+  .block,.invite{grid-template-columns:1fr}.wheel{flex-wrap:wrap}table{display:block;overflow:auto}.top{flex-wrap:wrap}
+}
+</style>
+</head>
+<body>
+<aside class="side">
+  <div class="brand">Зміна</div>
+  <div class="biz">NovaShop</div>
+  <nav class="nav">
+    <a href="#chats"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg>Діалоги<b>2</b></a>
+    <a href="#knowledge"><svg viewBox="0 0 24 24"><path d="M5 4h9l5 5v11H5zM14 4v5h5M8 13h8M8 16.500h5"/></svg>Знання</a>
+    <a href="#agent"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Агент</a>
+    <a href="#agent" data-soon><svg viewBox="0 0 24 24"><path d="M4 12l16-7-4 15-5-6z"/></svg>Канали</a>
+    <a href="#agent" data-soon><svg viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>Перевірка</a>
+    <a href="#team"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.200"/><path d="M3 19c.6-3.200 3-4.800 6-4.800s5.400 1.600 6 4.800M16 6.200a3 3 0 010 5.600M18 14.800c1.700.7 2.700 2.100 3 4.200"/></svg>Команда</a>
+  </nav>
+  <section class="shift">
+    <h2>Зараз на зміні</h2>
+    <ul>
+      <li><i class="a"></i>Агент Нова<span>14</span></li>
+      <li><i></i>Марина Біленко<span>2</span></li>
+      <li><i></i>Олег Дрозд<span>1</span></li>
+    </ul>
+  </section>
+  <div class="me">Марина Біленко<div>Адміністратор</div></div>
+</aside>
+
+<main class="page" id="chats">
+  <section class="list" aria-label="Список діалогів">
+    <header><h1>Діалоги</h1>
+      <div class="filters"><button aria-pressed="true">Усі 19</button><button aria-pressed="false">Чекають 2</button><button aria-pressed="false">Агент 14</button><button aria-pressed="false">Менеджери 3</button></div>
+    </header>
+    <div class="rows">
+      <button class="row w"><i></i><strong>Світлана</strong><time>14:33</time><p>Можна поговорити з людиною?</p><small>Чекає на менеджера 5 хвилин</small></button>
+      <button class="row w"><i></i><strong>Тимур Гончар</strong><time>14:36</time><p>Гроші списали двічі, поверніть</p><small>Чекає на менеджера 2 хвилини</small></button>
+      <button class="row h sel" id="cur"><i></i><strong>Ірина Коваль</strong><time>14:35</time><p>Замовлення 10482</p><small>Ведете ви</small></button>
+      <button class="row"><i></i><strong>Кирило</strong><time>14:35</time><p>Так, білий чохол є в наявності, 390 ₴</p><small>Відповідає агент</small></button>
+      <button class="row"><i></i><strong>Ганна Лисенко</strong><time>14:31</time><p>Самовивіз працює до 21:00</p><small>Відповідає агент</small></button>
+      <button class="row h"><i></i><strong>Павло Жук</strong><time>14:28</time><p>Надіслав вам чек на пошту</p><small>Веде Олег Дрозд</small></button>
+      <button class="row"><i></i><strong>Оксана</strong><time>14:19</time><p>Дякую, усе зрозуміло!</p><small>Відповідає агент</small></button>
+      <button class="row"><i></i><strong>Денис Кравець</strong><time>14:07</time><p>На цю модель гарантія 12 місяців</p><small>Відповідає агент</small></button>
+      <button class="row h"><i></i><strong>Олена Орлик</strong><time>13:52</time><p>Добре, чекаю на дзвінок завтра</p><small>Ведете ви</small></button>
+    </div>
+  </section>
+
+  <section class="talk" id="talk" aria-label="Листування">
+    <header><h2>Ірина Коваль</h2><span class="mute small">Пише в Telegram</span></header>
+    <div class="thread" id="thread">
+      <div class="stint">
+        <div class="msg">Вітаю! Є бездротові навушники для бігу до 2500?<footer>14:21</footer></div>
+        <div class="msg out">Вітаю, Ірино! Так, у наявності дві моделі: Sonar Run за 1 890 ₴ і Sonar Air Sport за 2 390 ₴. Обидві не бояться поту, а Air Sport довше тримає заряд, до 9 годин.<footer><span>Агент, 14:21</span><button class="link small">Каталог, 2 товари</button></footer></div>
+        <div class="msg">Я вже брала у вас Sonar Run у грудні, лівий не заряджається. Хочу повернути гроші<footer>14:30</footer></div>
+        <div class="msg out">Розумію, це неприємно. Поверненням займається менеджер, я вже його кличу. Підготуйте, будь ласка, номер замовлення.<footer><span>Агент, 14:30</span><button class="link small">Повернення та обмін.pdf</button></footer></div>
+      </div>
+      <div class="stint w"><p class="turn"><b>Агент покликав менеджера.</b> Клієнтка просить повернути гроші</p></div>
+      <div class="stint h" id="mine">
+        <p class="turn"><b>Марина Біленко взяла діалог</b> о 14:32</p>
+        <div class="msg out me-m">Ірино, вітаю, це Марина. Підкажіть номер замовлення, і я оформлю повернення.<footer>Марина Біленко, 14:33</footer></div>
+        <div class="msg">Замовлення 10482<footer>14:35</footer></div>
+      </div>
+      <div class="stint" id="back" hidden><p class="turn"><b>Марина Біленко повернула діалог агенту</b> о 14:38</p></div>
+    </div>
+    <div class="wheel">
+      <p class="only-h"><b>Діалог ведете ви.</b> Агент читає, але мовчить.</p>
+      <p class="only-a"><b>Відповідає агент.</b> Візьміть діалог, і він замовкне.</p>
+      <button class="btn" id="swap"><span class="only-h">Повернути агенту</span><span class="only-a">Взяти діалог</span></button>
+    </div>
+    <div class="compose"><textarea id="text" aria-label="Повідомлення клієнту" placeholder="Напишіть Ірині"></textarea><button class="btn" id="send">Надіслати</button></div>
+  </section>
+
+  <aside class="info">
+    <section class="why"><h2>Чому агент покликав</h2><p>Спрацювало правило «Клієнт хоче повернути гроші».</p></section>
+    <section><h2>Клієнтка</h2><dl class="kv"><dt>Telegram</dt><dd>@iryna_example</dd><dt>Уперше</dt><dd>4 грудня</dd><dt>Діалогів</dt><dd>3</dd></dl></section>
+    <section><h2>Хто вів діалог</h2><ol><li><span>14:21</span>Агент</li><li><span>14:30</span>Агент покликав менеджера</li><li><span>14:32</span>Марина Біленко</li><li id="last" hidden><span>14:38</span>Агент</li></ol></section>
+  </aside>
+</main>
+
+<main class="page wide" id="knowledge">
+  <div class="top"><div><h1>Знання</h1><p>Агент відповідає лише за цими матеріалами. Якщо відповіді тут немає, він покличе менеджера.</p></div><button class="btn">Завантажити файли</button></div>
+  <div class="kb">
+    <div>
+      <div class="tabs" role="tablist"><button role="tab" aria-selected="true">Файли<span>6</span></button><button role="tab" aria-selected="false">Запитання та відповіді<span>24</span></button><button role="tab" aria-selected="false">Каталог<span>312</span></button><button role="tab" aria-selected="false">Сайт<span>1</span></button></div>
+      <table>
+        <thead><tr><th>Назва</th><th>Стан</th><th class="num">Розмір</th><th class="num">Додано</th></tr></thead>
+        <tbody>
+          <tr><td>Повернення та обмін.pdf</td><td><span class="st">Готово</span></td><td class="num">420 КБ</td><td class="num">12 грудня</td></tr>
+          <tr><td>Доставка по Україні.docx</td><td><span class="st">Готово</span></td><td class="num">88 КБ</td><td class="num">12 грудня</td></tr>
+          <tr><td>Гарантія 2026.pdf</td><td><span class="st go">Обробляється</span></td><td class="num">1,4 МБ</td><td class="num">сьогодні</td></tr>
+          <tr><td>Програма лояльності.pdf<div class="small" style="color:var(--wait)">Файл захищено паролем. Зніміть пароль і завантажте знову.</div></td><td><span class="st bad">Помилка</span></td><td class="num">610 КБ</td><td class="num">сьогодні</td></tr>
+          <tr><td>Як вибрати навушники.docx</td><td><span class="st">Готово</span></td><td class="num">132 КБ</td><td class="num">9 грудня</td></tr>
+          <tr><td>Адреси та години роботи.txt</td><td><span class="st">Готово</span></td><td class="num">3 КБ</td><td class="num">9 грудня</td></tr>
+        </tbody>
+      </table>
+      <div class="drop"><p>Перетягніть файли сюди<br><span class="mute small">PDF, DOCX або TXT, до 20 МБ кожен</span></p><button class="btn line">Вибрати на комп’ютері</button></div>
+    </div>
+    <section class="gaps"><h2>Агент не знайшов відповіді</h2><p>Клієнти питали про це протягом останнього тижня.</p>
+      <ul>
+        <li>Чи можна оплатити частинами?<div><span>7 разів</span><button class="link">Додати відповідь</button></div></li>
+        <li>Працюєте 31 грудня?<div><span>5 разів</span><button class="link">Додати відповідь</button></div></li>
+        <li>Робите гравіювання на колонках?<div><span>2 рази</span><button class="link">Додати відповідь</button></div></li>
+      </ul>
+    </section>
+  </div>
+</main>
+
+<main class="page" id="agent">
+  <div class="set">
+    <div class="top"><div><h1>Агент</h1><p>Як він спілкується з клієнтами та коли поступається місцем менеджеру.</p></div><button class="btn">Зберегти</button></div>
+    <section class="block"><div><h2>Спілкування</h2></div><div class="f">
+      <label>Ім’я<input type="text" value="Нова"></label>
+      <div class="two"><div class="lab">Звертання<span class="seg"><button aria-pressed="false">На ти</button><button aria-pressed="true">На ви</button></span></div>
+      <div class="lab">Відповіді<span class="seg"><button aria-pressed="true">Короткі</button><button aria-pressed="false">Докладні</button></span></div></div>
+      <label>Привітання<textarea rows="2">Вітаю! Я Нова, ШІ-помічниця NovaShop. Допоможу вибрати товар або розкажу про доставку.</textarea></label>
+    </div></section>
+    <section class="block"><div><h2>Коли кликати менеджера</h2><p>Агент попередить клієнта й замовкне.</p></div><div class="f">
+      <label class="check"><input type="checkbox" checked>Клієнт хоче повернути гроші</label>
+      <label class="check"><input type="checkbox" checked>Клієнт просить покликати людину</label>
+      <label class="check"><input type="checkbox" checked>Клієнт скаржиться або погрожує судом</label>
+      <label class="check"><input type="checkbox">Замовлення дорожче за 20 000 ₴</label>
+      <button class="link" style="justify-self:start">Додати своє правило</button>
+    </div></section>
+    <section class="block"><div><h2>Чого не обіцяти</h2></div><div class="f"><ul class="never">
+      <li>Знижки, яких немає в каталозі<button>Прибрати</button></li>
+      <li>Точний час приїзду кур’єра<button>Прибрати</button></li>
+      <li>Ремонт після завершення гарантії<button>Прибрати</button></li></ul>
+      <button class="link" style="justify-self:start">Додати заборону</button></div></section>
+  </div>
+  <section class="try" aria-label="Тестовий чат">
+    <header><h2>Перевірте в дії</h2><button class="link small">Почати спочатку</button></header>
+    <div class="flow">
+      <div class="msg">Вітаю! Я Нова, ШІ-помічниця NovaShop. Допоможу вибрати товар або розкажу про доставку.</div>
+      <div class="msg out">привезете завтра на 10 ранку?</div>
+      <div class="msg">Доставка містом працює завтра з 9:00 до 21:00. Точний час назвати не можу, кур’єр зателефонує вам за годину.<footer><button class="link small">Доставка по Україні.docx</button></footer></div>
+      <div class="msg out">тоді поверніть гроші за замовлення</div>
+      <div class="msg">Добре, поверненням займеться менеджер. Я вже його кличу.</div>
+      <p class="turn"><b>Агент покликав менеджера.</b><br>Правило «Клієнт хоче повернути гроші»</p>
+    </div>
+    <div class="compose"><textarea aria-label="Тестове повідомлення" placeholder="Напишіть як клієнт"></textarea><button class="btn">Надіслати</button></div>
+  </section>
+</main>
+
+<main class="page wide" id="team">
+  <div class="top"><div><h1>Команда</h1><p>Менеджери бачать діалоги й відповідають клієнтам. Знання та налаштування агента змінює лише адміністратор.</p></div></div>
+  <section class="invite"><h2>Запросити менеджера</h2><p>Ви отримаєте посилання для входу. Воно спрацює один раз і діє 3 дні.</p>
+    <input type="email" aria-label="Пошта" placeholder="Пошта менеджера"><button class="btn">Створити посилання</button></section>
+  <table>
+    <thead><tr><th>Працівник</th><th>Роль</th><th>Зараз</th><th class="num">Веде діалогів</th><th class="num">За тиждень</th><th></th></tr></thead>
+    <tbody>
+      <tr><td><div class="who"><span class="ava a">Н</span><div>Нова<div class="mute small">ШІ-агент</div></div></div></td><td>Агент</td><td><span class="st">Відповідає</span></td><td class="num">14</td><td class="num">286</td><td class="num"><button class="link">Налаштувати</button></td></tr>
+      <tr><td><div class="who"><span class="ava">МБ</span><div>Марина Біленко<div class="mute small">maryna@novashop.example</div></div></div></td><td>Адміністратор</td><td><span class="st">У мережі</span></td><td class="num">2</td><td class="num">31</td><td class="num mute">Це ви</td></tr>
+      <tr><td><div class="who"><span class="ava">ОД</span><div>Олег Дрозд<div class="mute small">oleh@novashop.example</div></div></div></td><td>Менеджер</td><td><span class="st">У мережі</span></td><td class="num">1</td><td class="num">44</td><td class="num"><button class="link">Вимкнути</button></td></tr>
+      <tr><td><div class="who"><span class="ava">АС</span><div>Аліна Савчук<div class="mute small">alina@novashop.example</div></div></div></td><td>Менеджер</td><td><span class="st off">Була вчора</span></td><td class="num">0</td><td class="num">27</td><td class="num"><button class="link">Вимкнути</button></td></tr>
+      <tr><td><div class="who"><span class="ava n">?</span><div>roman@novashop.example<div class="mute small">Посилання діє ще 2 дні</div></div></div></td><td>Менеджер</td><td><span class="st off">Ще не ввійшов</span></td><td class="num">0</td><td class="num">0</td><td class="num"><button class="link">Скопіювати посилання</button></td></tr>
+    </tbody>
+  </table>
+</main>
+
+<script>
+const $=s=>document.querySelector(s), thread=$('#thread');
+function setAgent(on){
+  $('#talk').classList.toggle('agent',on); $('#back').hidden=$('#last').hidden=!on;
+  const t=$('#text'); t.disabled=$('#send').disabled=on;
+  t.placeholder=on?'Щоб написати Ірині, візьміть діалог':'Напишіть Ірині';
+  $('#cur').classList.toggle('h',!on); $('#cur small').textContent=on?'Відповідає агент':'Ведете ви';
+  thread.scrollTop=thread.scrollHeight;
+}
+function show(){
+  const [id,state]=(location.hash.slice(1)||'chats').split('/');
+  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id===id));
+  document.querySelectorAll('.nav a').forEach(a=>(!a.dataset.hasOwnProperty('soon')&&a.hash==='#'+id)?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  if(id==='chats') setAgent(state==='agent');
+}
+$('#swap').onclick=()=>setAgent(!$('#talk').classList.contains('agent'));
+document.querySelectorAll('[data-soon]').forEach(a=>{a.title='Цієї сторінки в макеті ще немає';a.onclick=e=>e.preventDefault()});
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>[...b.parentNode.children].forEach(x=>x.setAttribute('aria-pressed',x===b)));
+addEventListener('hashchange',show); show();
+document.fonts.ready.then(()=>thread.scrollTop=thread.scrollHeight);
+</script>
+</body>
+</html>
