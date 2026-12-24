@@ -2,7 +2,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
-from app.core.fields import Email, Line, NewPassword
+from app.core.fields import Email, Line, NewPassword, Password
 from app.modules.accounts.models import Role
 
 
@@ -11,6 +11,11 @@ class RegisterRequest(BaseModel):
     name: Line
     email: Email
     password: NewPassword
+
+
+class LoginRequest(BaseModel):
+    email: Email
+    password: Password
 
 
 class TenantResponse(BaseModel):

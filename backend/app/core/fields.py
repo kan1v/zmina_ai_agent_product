@@ -19,3 +19,5 @@ Email = Annotated[EmailStr, AfterValidator(str.lower)]
 
 # SecretStr показує зірочки замість значення, якщо запит випадково потрапить у лог.
 NewPassword = Annotated[SecretStr, Field(min_length=8, max_length=128)]
+# Для входу. Про мінімум не нагадуємо: короткий пароль просто не підійде.
+Password = Annotated[SecretStr, Field(max_length=128)]

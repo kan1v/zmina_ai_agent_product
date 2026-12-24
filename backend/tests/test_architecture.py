@@ -4,7 +4,7 @@ import grimp
 import pytest
 
 # Верхній шар може брати код лише з нижчих. Файли з іншими назвами правило не обмежує.
-LAYERS = ["router", "tasks", "service", "repository", "models", "domain"]
+LAYERS = ["router", "access", "tasks", "service", "repository", "models", "domain"]
 
 
 def violation(importer: str, imported: str) -> str | None:
@@ -18,6 +18,8 @@ def violation(importer: str, imported: str) -> str | None:
         return None
 
     if source[1:3] != target[1:3]:
+        if target[2:4] == ["accounts", "access"] and source[-1].endswith("router"):
+            return None  # кожен router має знати, хто надсилає запит
         if target[3:4] != ["service"]:
             return "до чужого модуля звертаємось лише через його service"
         return None
@@ -38,6 +40,9 @@ def violation(importer: str, imported: str) -> str | None:
         ("app.agent.tools", "app.modules.catalog.models"),
         ("app.modules.knowledge.service", "app.modules.knowledge.tasks"),
         ("app.modules.knowledge.repository", "app.modules.knowledge.router"),
+        ("app.modules.knowledge.service", "app.modules.accounts.access"),
+        ("app.modules.accounts.service", "app.modules.accounts.access"),
+        ("app.modules.accounts.router", "app.modules.knowledge.access"),
     ],
 )
 def test_rules_catch_bad_imports(importer: str, imported: str) -> None:
@@ -53,6 +58,9 @@ def test_rules_catch_bad_imports(importer: str, imported: str) -> None:
         ("app.agent.tools", "app.modules.catalog.service"),
         ("app.modules.conversations.tasks", "app.agent.graph"),
         ("app.registry", "app.modules.knowledge.router"),
+        ("app.modules.knowledge.router", "app.modules.accounts.access"),
+        ("app.modules.system.dev_router", "app.modules.accounts.access"),
+        ("app.modules.accounts.access", "app.modules.accounts.service"),
     ],
 )
 def test_rules_allow_good_imports(importer: str, imported: str) -> None:

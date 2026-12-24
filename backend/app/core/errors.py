@@ -21,6 +21,18 @@ class AppError(Exception):
         self.message = message
 
 
+class UnauthorizedError(AppError):
+    """Невідомо, хто це: треба увійти."""
+
+    status_code = status.HTTP_401_UNAUTHORIZED
+
+
+class ForbiddenError(AppError):
+    """Відомо, хто це, але цього йому не можна."""
+
+    status_code = status.HTTP_403_FORBIDDEN
+
+
 class NotFoundError(AppError):
     """Об'єкта немає або він належить іншому бізнесу. Різницю назовні не показуємо."""
 
@@ -31,10 +43,21 @@ class ConflictError(AppError):
     status_code = status.HTTP_409_CONFLICT
 
 
-# Помилки самого FastAPI: невідома адреса, не той метод.
+class TooManyRequestsError(AppError):
+    status_code = status.HTTP_429_TOO_MANY_REQUESTS
+
+
+class OverloadedError(AppError):
+    """Сервер зараз не встигає. Краще швидка відмова, ніж довге очікування."""
+
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+
+
+# Помилки самого FastAPI: невідома адреса, не той метод, завелике тіло.
 HTTP_ERRORS = {
     404: ("not_found", "Не знайдено"),
     405: ("method_not_allowed", "Цей метод тут не підтримується"),
+    413: ("body_too_large", "Запит завеликий"),
 }
 
 

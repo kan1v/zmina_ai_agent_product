@@ -2,7 +2,16 @@ from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, Text, func, true
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    Enum,
+    ForeignKey,
+    LargeBinary,
+    Text,
+    func,
+    true,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
@@ -51,3 +60,15 @@ class User(Base):
 
     # raise: забутий запит дасть помилку в тесті, а не повільну сторінку.
     tenant: Mapped[Tenant] = relationship(lazy="raise")
+
+
+class UserSession(Base):
+    """Вхід з одного пристрою. Немає рядка — немає доступу."""
+
+    __tablename__ = "sessions"
+
+    # Відбиток токена. Викрадена база не дає увійти замість людини.
+    token_hash: Mapped[bytes] = mapped_column(LargeBinary, primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

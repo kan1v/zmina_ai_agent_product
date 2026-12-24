@@ -7,6 +7,7 @@
 from fastapi import APIRouter
 
 from app.modules.accounts import router as accounts_router
+from app.modules.accounts import tasks as accounts_tasks
 from app.modules.system import dev_router as system_dev_router
 from app.modules.system import router as system_router
 from app.modules.system import tasks as system_tasks
@@ -17,4 +18,4 @@ ROUTERS: list[APIRouter] = [system_router.router, accounts_router.router]
 LOCAL_ROUTERS: list[APIRouter] = [system_dev_router.router]
 
 # Сам імпорт реєструє завдання в черзі. Список потрібен, щоб їх було видно в одному місці.
-TASKS = [system_tasks]
+TASKS = [system_tasks, accounts_tasks]

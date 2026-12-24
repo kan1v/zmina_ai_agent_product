@@ -1,9 +1,11 @@
 from fastapi import FastAPI
 
+from app.core.body_limit import BodyLimitMiddleware
 from app.core.config import Settings, get_settings
 from app.core.errors import add_error_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
+from app.core.origin import OriginMiddleware
 from app.registry import LOCAL_ROUTERS, ROUTERS
 
 
@@ -18,6 +20,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url="/redoc" if settings.is_local else None,
         openapi_url="/openapi.json" if settings.is_local else None,
     )
+    # Останній доданий виконується першим, тому кожна відмова має номер і рядок у лозі.
+    app.add_middleware(BodyLimitMiddleware)
+    app.add_middleware(OriginMiddleware)
     app.add_middleware(RequestContextMiddleware)
     add_error_handlers(app)
 
