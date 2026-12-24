@@ -5,18 +5,18 @@ from uuid import uuid4
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import select, text
+from sqlalchemy import select
 
 from app import worker
 from app.core import queue
-from app.core.db import engine, session_factory
+from app.core.db import session_factory
 from app.core.queue import Queue, queue_app
 from app.core.retry import MAX_RETRIES
 from app.modules.knowledge import service
 from app.modules.knowledge.models import FaqEntry
 from app.modules.system.tasks import retry_stalled
 from tests.conftest import Jobs
-from tests.modules.knowledge.conftest import FakeEmbedder, RunJobs
+from tests.modules.knowledge.conftest import FakeEmbedder, RunJobs, change_jobs
 
 DELIVERY = {"question": "Скільки коштує доставка?", "answer": "Новою поштою — 80 грн."}
 
@@ -44,11 +44,6 @@ async def saved_vector() -> tuple[float | None, str | None]:
     async with session_factory() as session:
         row = (await session.execute(select(FaqEntry.embedding, FaqEntry.embedding_model))).one()
     return (row.embedding[0] if row.embedding is not None else None, row.embedding_model)
-
-
-async def change_jobs(assignments: str) -> None:
-    async with engine.begin() as connection:
-        await connection.execute(text(f"UPDATE procrastinate_jobs SET {assignments}"))  # noqa: S608
 
 
 async def test_new_entry_gets_its_vector_in_the_background(
@@ -315,20 +310,15 @@ async def test_unknown_entry_is_not_found(admin: AsyncClient) -> None:
     assert response.json()["error"]["code"] == "faq_not_found"
 
 
-async def test_only_admin_manages_knowledge(app: FastAPI, admin: AsyncClient) -> None:
-    token = (await admin.post("/team/invites", json={"email": "taras@navushnyk.ua"})).json()[
-        "token"
-    ]
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as manager:
-        assert (await manager.get("/knowledge/faq")).status_code == 401
-        form = {"token": token, "name": "Тарас", "password": "диня-2026"}
-        assert (await manager.post("/auth/invites/accept", json=form)).status_code == 201
+async def test_only_admin_manages_knowledge(app: FastAPI, manager: AsyncClient) -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as stranger:
+        assert (await stranger.get("/knowledge/faq")).status_code == 401
 
-        url = f"/knowledge/faq/{uuid4()}"
-        assert (await manager.get("/knowledge/faq")).status_code == 403
-        assert (await manager.post("/knowledge/faq", json=DELIVERY)).status_code == 403
-        assert (await manager.patch(url, json=DELIVERY)).status_code == 403
-        assert (await manager.delete(url)).status_code == 403
+    url = f"/knowledge/faq/{uuid4()}"
+    assert (await manager.get("/knowledge/faq")).status_code == 403
+    assert (await manager.post("/knowledge/faq", json=DELIVERY)).status_code == 403
+    assert (await manager.patch(url, json=DELIVERY)).status_code == 403
+    assert (await manager.delete(url)).status_code == 403
 
 
 @pytest.mark.parametrize(

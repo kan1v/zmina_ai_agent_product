@@ -51,6 +51,13 @@ class Settings(BaseSettings):
 
     # Захист від зловживань: кожен запис займає воркер і місце в базі.
     max_faq_per_tenant: PositiveInt = 500
+    max_documents_per_tenant: PositiveInt = 100
+    max_file_mb: PositiveInt = 10
+    max_document_chars: PositiveInt = 500_000
+
+    # Межі для розбору одного файлу. Одночасно їх розбирається до ingestion_concurrency.
+    extraction_seconds: PositiveInt = 60
+    extraction_memory_mb: PositiveInt = 512
 
     # Скільки ядер процесора займає модель векторів.
     embedding_threads: PositiveInt = 4

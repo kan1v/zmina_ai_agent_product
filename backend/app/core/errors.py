@@ -43,6 +43,10 @@ class ConflictError(AppError):
     status_code = status.HTTP_409_CONFLICT
 
 
+class TooLargeError(AppError):
+    status_code = status.HTTP_413_CONTENT_TOO_LARGE
+
+
 class TooManyRequestsError(AppError):
     status_code = status.HTTP_429_TOO_MANY_REQUESTS
 

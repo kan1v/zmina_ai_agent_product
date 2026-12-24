@@ -1,16 +1,25 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.body_limit import MAX_BODY_BYTES
 from app.core.db import get_session
 from app.modules.accounts.access import CurrentAdmin
 from app.modules.knowledge import service
-from app.modules.knowledge.models import FaqEntry
-from app.modules.knowledge.schemas import CreateFaqRequest, FaqResponse, UpdateFaqRequest
+from app.modules.knowledge.models import Document, FaqEntry
+from app.modules.knowledge.schemas import (
+    CreateFaqRequest,
+    DocumentResponse,
+    FaqResponse,
+    UpdateFaqRequest,
+)
 
 router = APIRouter(prefix="/knowledge", tags=["Знання"])
+
+# Разом із файлом надходить трохи службового тексту.
+BODY_LIMITS = {f"{router.prefix}/documents": service.MAX_FILE_BYTES + MAX_BODY_BYTES}
 
 DbSession = Annotated[AsyncSession, Depends(get_session)]
 
@@ -44,3 +53,24 @@ async def update_faq(
 @router.delete("/faq/{faq_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_faq(faq_id: UUID, admin: CurrentAdmin, session: DbSession) -> None:
     await service.delete_faq(session, admin.tenant_id, faq_id)
+
+
+@router.post("/documents", status_code=status.HTTP_201_CREATED, response_model=DocumentResponse)
+async def upload_document(file: UploadFile, admin: CurrentAdmin, session: DbSession) -> Document:
+    """Приймає PDF, DOCX або TXT. Текст готуємо у фоні: processing, потім ready або failed."""
+    return await service.create_document(
+        session, admin.tenant_id, name=file.filename, content=await file.read()
+    )
+
+
+@router.get("/documents", response_model=list[DocumentResponse])
+async def list_documents(
+    admin: CurrentAdmin, session: DbSession, after: UUID | None = None
+) -> list[Document]:
+    """До 100 записів. Щоб отримати наступні, передайте в after id останнього."""
+    return await service.list_documents(session, admin.tenant_id, after=after)
+
+
+@router.delete("/documents/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_document(document_id: UUID, admin: CurrentAdmin, session: DbSession) -> None:
+    await service.delete_document(session, admin.tenant_id, document_id)

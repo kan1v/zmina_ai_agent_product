@@ -6,7 +6,7 @@ from app.core.errors import add_error_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
 from app.core.origin import OriginMiddleware
-from app.registry import LOCAL_ROUTERS, ROUTERS
+from app.registry import BODY_LIMITS, LOCAL_ROUTERS, ROUTERS
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -21,7 +21,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url="/openapi.json" if settings.is_local else None,
     )
     # Останній доданий виконується першим, тому кожна відмова має номер і рядок у лозі.
-    app.add_middleware(BodyLimitMiddleware)
+    app.add_middleware(BodyLimitMiddleware, limits=BODY_LIMITS)
     app.add_middleware(OriginMiddleware)
     app.add_middleware(RequestContextMiddleware)
     add_error_handlers(app)

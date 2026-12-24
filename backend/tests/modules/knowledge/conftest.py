@@ -18,6 +18,11 @@ from tests.modules.accounts.test_register import FORM
 type RunJobs = Callable[[], Awaitable[None]]
 
 
+async def change_jobs(assignments: str) -> None:
+    async with engine.begin() as connection:
+        await connection.execute(text(f"UPDATE procrastinate_jobs SET {assignments}"))  # noqa: S608
+
+
 class FakeEmbedder:
     """Рахує «вектор» миттєво й запам'ятовує тексти. Може зламатися на потрібному слові."""
 
@@ -81,4 +86,14 @@ async def other_admin(app: FastAPI) -> AsyncIterator[AsyncClient]:
     """Адмін іншого бізнесу."""
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         await client.post("/auth/register", json=FORM | {"email": "ivan@kvity.ua"})
+        yield client
+
+
+@pytest_asyncio.fixture
+async def manager(app: FastAPI, admin: AsyncClient) -> AsyncIterator[AsyncClient]:
+    """Менеджер того самого бізнесу."""
+    invite = await admin.post("/team/invites", json={"email": "taras@navushnyk.ua"})
+    form = {"token": invite.json()["token"], "name": "Тарас", "password": "диня-2026"}
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        assert (await client.post("/auth/invites/accept", json=form)).status_code == 201
         yield client

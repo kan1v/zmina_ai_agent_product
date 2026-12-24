@@ -22,6 +22,9 @@ ROUTERS: list[APIRouter] = [
     knowledge_router.router,
 ]
 
+# Адреси, які приймають більше, ніж звичайний запит.
+BODY_LIMITS: dict[str, int] = {**knowledge_router.BODY_LIMITS}
+
 # Лише для ENVIRONMENT=local.
 LOCAL_ROUTERS: list[APIRouter] = [system_dev_router.router]
 
