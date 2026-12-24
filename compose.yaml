@@ -20,6 +20,7 @@ x-backend: &backend
 services:
   db:
     image: pgvector/pgvector:1.0.0-pg18
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -30,7 +31,9 @@ services:
     volumes:
       - db-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      # Саме через мережу (-h). Під час першого запуску база ненадовго відповідає лише
+      # всередині свого контейнера, і міграції почалися б зарано.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 2s
       timeout: 3s
       retries: 30
