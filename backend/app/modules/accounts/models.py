@@ -9,6 +9,7 @@ from sqlalchemy import (
     ForeignKey,
     LargeBinary,
     Text,
+    UniqueConstraint,
     func,
     true,
 )
@@ -70,5 +71,23 @@ class UserSession(Base):
     # Відбиток токена. Викрадена база не дає увійти замість людини.
     token_hash: Mapped[bytes] = mapped_column(LargeBinary, primary_key=True)
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Invite(Base):
+    """Запрошення стати менеджером. Прийняте видаляємо, тому спрацює воно лише раз."""
+
+    __tablename__ = "invites"
+    __table_args__ = (
+        CheckConstraint("email = lower(email)", name="email_lowercase"),
+        # Одна людина — одне чинне запрошення в бізнесі.
+        UniqueConstraint("tenant_id", "email"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.uuidv7())
+    tenant_id: Mapped[UUID] = mapped_column(ForeignKey("tenants.id"))
+    email: Mapped[str] = mapped_column(Text)
+    token_hash: Mapped[bytes] = mapped_column(LargeBinary, unique=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -7,6 +7,11 @@ import pytest
 LAYERS = ["router", "access", "tasks", "service", "repository", "models", "domain"]
 
 
+def layer(file: str) -> str:
+    """Великий модуль має кілька router: наприклад, router і team_router."""
+    return "router" if file.endswith("_router") else file
+
+
 def violation(importer: str, imported: str) -> str | None:
     """Пояснює, чим поганий цей імпорт. None, якщо все гаразд."""
     source, target = importer.split("."), imported.split(".")
@@ -18,13 +23,13 @@ def violation(importer: str, imported: str) -> str | None:
         return None
 
     if source[1:3] != target[1:3]:
-        if target[2:4] == ["accounts", "access"] and source[-1].endswith("router"):
+        if target[2:4] == ["accounts", "access"] and layer(source[-1]) == "router":
             return None  # кожен router має знати, хто надсилає запит
         if target[3:4] != ["service"]:
             return "до чужого модуля звертаємось лише через його service"
         return None
 
-    source_layer, target_layer = source[-1], target[-1]
+    source_layer, target_layer = layer(source[-1]), layer(target[-1])
     if source_layer in LAYERS and target_layer in LAYERS:
         if LAYERS.index(source_layer) > LAYERS.index(target_layer):
             return f"{source_layer} не може імпортувати {target_layer}: це вищий шар"
@@ -42,6 +47,7 @@ def violation(importer: str, imported: str) -> str | None:
         ("app.modules.knowledge.repository", "app.modules.knowledge.router"),
         ("app.modules.knowledge.service", "app.modules.accounts.access"),
         ("app.modules.accounts.service", "app.modules.accounts.access"),
+        ("app.modules.accounts.service", "app.modules.accounts.team_router"),
         ("app.modules.accounts.router", "app.modules.knowledge.access"),
     ],
 )

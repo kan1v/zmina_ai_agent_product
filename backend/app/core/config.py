@@ -1,19 +1,26 @@
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from psycopg.conninfo import make_conninfo
-from pydantic import SecretStr
+from pydantic import Field, PositiveInt, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 
+type Days = Annotated[int, Field(ge=1, le=365)]
+
 
 class Settings(BaseSettings):
     """Усі налаштування застосунку. Значення беруться зі змінних середовища або .env."""
 
-    model_config = SettingsConfigDict(env_file=BACKEND_DIR.parent / ".env", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=BACKEND_DIR.parent / ".env",
+        extra="ignore",
+        # Інакше помилка в одному полі показала б у логах паролі з інших.
+        hide_input_in_errors=True,
+    )
 
     environment: Literal["local", "production"] = "production"
 
@@ -22,6 +29,21 @@ class Settings(BaseSettings):
     postgres_db: str
     postgres_user: str
     postgres_password: SecretStr
+
+    # Вхід рахуємо за 15 хвилин, реєстрацію та прийняття запрошень за годину.
+    login_attempts_per_email: PositiveInt = 10
+    login_attempts_per_ip: PositiveInt = 50
+    register_attempts_per_ip: PositiveInt = 10
+    accept_invite_attempts_per_ip: PositiveInt = 20
+
+    session_days: Days = 14
+    invite_days: Days = 3
+
+    # Скільки паролів можуть одночасно рахуватися й чекати. Наступним відмовляємо.
+    max_hashes: PositiveInt = 40
+    # Скільки завдань кожної черги воркер виконує одночасно.
+    replies_concurrency: PositiveInt = 20
+    ingestion_concurrency: PositiveInt = 2
 
     @property
     def is_local(self) -> bool:

@@ -8,12 +8,13 @@ from threading import BoundedSemaphore
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 
+from app.core.config import get_settings
 from app.core.errors import OverloadedError
 
 # Один хеш займає 64 МБ пам'яті. Більше чотирьох одночасно не рахуємо, решта чекає.
 _hashing_threads = ThreadPoolExecutor(max_workers=4, thread_name_prefix="hashing")
 # Разом із тими, що чекають. Наступним відмовляємо одразу, щоб черга не росла без кінця.
-MAX_HASHES = 40
+MAX_HASHES = get_settings().max_hashes
 _places = BoundedSemaphore(MAX_HASHES)
 
 _hasher = PasswordHasher()

@@ -9,7 +9,12 @@ from app.core.rate_limit import ClientIP
 from app.modules.accounts import service
 from app.modules.accounts.access import COOKIE, CurrentUser, SessionToken, set_session_cookie
 from app.modules.accounts.models import User
-from app.modules.accounts.schemas import LoginRequest, RegisterRequest, UserResponse
+from app.modules.accounts.schemas import (
+    AcceptInviteRequest,
+    LoginRequest,
+    RegisterRequest,
+    UserResponse,
+)
 
 router = APIRouter(prefix="/auth", tags=["Акаунт"])
 
@@ -48,6 +53,26 @@ async def login(
 ) -> User:
     user, token = await service.login(
         session, email=body.email, password=body.password.get_secret_value(), ip=ip
+    )
+    set_session_cookie(response, token, settings)
+    return user
+
+
+@router.post("/invites/accept", status_code=status.HTTP_201_CREATED, response_model=UserResponse)
+async def accept_invite(
+    body: AcceptInviteRequest,
+    response: Response,
+    session: DbSession,
+    settings: AppSettings,
+    ip: ClientIP,
+) -> User:
+    """Запрошена людина стає менеджером і одразу входить в акаунт."""
+    user, token = await service.accept_invite(
+        session,
+        invite_token=body.token.get_secret_value(),
+        name=body.name,
+        password=body.password.get_secret_value(),
+        ip=ip,
     )
     set_session_cookie(response, token, settings)
     return user

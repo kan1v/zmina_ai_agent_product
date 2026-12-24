@@ -4,6 +4,11 @@ name: zmina
 x-backend: &backend
   image: zmina-backend
   build: ./backend
+  # Необов'язкові налаштування з .env. Значення нижче мають перевагу.
+  env_file:
+    - path: .env
+      # Без файлу Docker нижче сам підкаже, що треба заповнити.
+      required: false
   environment:
     ENVIRONMENT: ${ENVIRONMENT}
     POSTGRES_HOST: db

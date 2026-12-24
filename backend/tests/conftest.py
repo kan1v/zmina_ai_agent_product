@@ -5,6 +5,14 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 TEST_DB = "zmina_test"
 os.environ["POSTGRES_DB"] = TEST_DB
 os.environ["ENVIRONMENT"] = "local"
+# Тести рахують спроби, тому не мають залежати від чисел у вашому .env.
+os.environ["LOGIN_ATTEMPTS_PER_EMAIL"] = "10"
+os.environ["LOGIN_ATTEMPTS_PER_IP"] = "50"
+os.environ["REGISTER_ATTEMPTS_PER_IP"] = "10"
+os.environ["ACCEPT_INVITE_ATTEMPTS_PER_IP"] = "20"
+os.environ["SESSION_DAYS"] = "14"
+os.environ["INVITE_DAYS"] = "3"
+os.environ["MAX_HASHES"] = "40"
 
 import psycopg
 import pytest

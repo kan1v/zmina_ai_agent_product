@@ -10,7 +10,10 @@ from app.core.queue import Queue, queue_app
 
 # Скільки завдань кожної черги виконуємо одночасно.
 # Відповіді здебільшого чекають на LLM, тому їх багато. Файли навантажують процесор.
-CONCURRENCY = {Queue.REPLIES: 20, Queue.INGESTION: 2}
+CONCURRENCY = {
+    Queue.REPLIES: get_settings().replies_concurrency,
+    Queue.INGESTION: get_settings().ingestion_concurrency,
+}
 SHUTDOWN_TIMEOUT_SECONDS = 25
 
 logger = structlog.get_logger()
