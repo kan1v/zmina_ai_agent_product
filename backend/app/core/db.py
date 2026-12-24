@@ -15,6 +15,8 @@ engine = create_async_engine(
     get_settings().database_url,
     # Перед використанням перевіряє, чи з'єднання ще живе.
     pool_pre_ping=True,
+    # Текст помилки потрапляє в лог, тому значень запиту в ньому бути не повинно.
+    hide_parameters=True,
     connect_args={"connect_timeout": 5},
 )
 session_factory = async_sessionmaker(engine, expire_on_commit=False)

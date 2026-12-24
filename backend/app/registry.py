@@ -6,11 +6,12 @@
 
 from fastapi import APIRouter
 
+from app.modules.accounts import router as accounts_router
 from app.modules.system import dev_router as system_dev_router
 from app.modules.system import router as system_router
 from app.modules.system import tasks as system_tasks
 
-ROUTERS: list[APIRouter] = [system_router.router]
+ROUTERS: list[APIRouter] = [system_router.router, accounts_router.router]
 
 # Лише для ENVIRONMENT=local.
 LOCAL_ROUTERS: list[APIRouter] = [system_dev_router.router]
