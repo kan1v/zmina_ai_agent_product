@@ -10,6 +10,7 @@ dependencies = [
     "huggingface-hub>=2.8.0",
     "numpy>=2.5.5",
     "onnxruntime>=1.32.0",
+    "pgvector>=0.5.1",
     "procrastinate[alembic]>=3.12.0",
     "psycopg[binary,pool]>=3.3.10",
     "pydantic-settings>=2.16.4",

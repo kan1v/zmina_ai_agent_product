@@ -13,6 +13,9 @@ os.environ["ACCEPT_INVITE_ATTEMPTS_PER_IP"] = "20"
 os.environ["SESSION_DAYS"] = "14"
 os.environ["INVITE_DAYS"] = "3"
 os.environ["MAX_HASHES"] = "40"
+os.environ["MAX_FAQ_PER_TENANT"] = "500"
+os.environ["JOB_RETRIES"] = "4"
+os.environ["FINISHED_JOBS_DAYS"] = "7"
 
 import psycopg
 import pytest
@@ -26,6 +29,7 @@ from sqlalchemy import text
 
 from app.core.config import BACKEND_DIR, get_settings
 from app.core.db import engine
+from app.core.queue import queue_app
 from app.main import create_app
 
 # Повертає всі завдання: (черга, стан).
@@ -62,8 +66,10 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
 
 
 @pytest_asyncio.fixture
-async def jobs() -> Jobs:
+async def jobs(monkeypatch: pytest.MonkeyPatch) -> Jobs:
     """Очищає чергу перед тестом і дає функцію, яка показує її вміст."""
+    # Завдання за розкладом не з'являються самі: інакше результат залежав би від годинника.
+    monkeypatch.setattr(queue_app, "periodic_defaults", {"max_delay": 0})
     async with engine.begin() as connection:
         await connection.execute(text("TRUNCATE procrastinate_jobs CASCADE"))
 

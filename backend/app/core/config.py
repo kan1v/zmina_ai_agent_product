@@ -45,6 +45,13 @@ class Settings(BaseSettings):
     replies_concurrency: PositiveInt = 20
     ingestion_concurrency: PositiveInt = 2
 
+    # Скільки разів повторювати завдання, яке не вдалося, і скільки днів зберігати завершені.
+    job_retries: PositiveInt = 4
+    finished_jobs_days: PositiveInt = 7
+
+    # Захист від зловживань: кожен запис займає воркер і місце в базі.
+    max_faq_per_tenant: PositiveInt = 500
+
     # Скільки ядер процесора займає модель векторів.
     embedding_threads: PositiveInt = 4
     models_dir: Path = BACKEND_DIR.parent / ".models"

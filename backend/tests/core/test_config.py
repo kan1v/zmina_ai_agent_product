@@ -20,15 +20,20 @@ LIMITS = {
     "REPLIES_CONCURRENCY": 22,
     "INGESTION_CONCURRENCY": 5,
     "EMBEDDING_THREADS": 3,
+    "MAX_FAQ_PER_TENANT": 501,
+    "JOB_RETRIES": 6,
+    "FINISHED_JOBS_DAYS": 8,
 }
 
 PRINT_LIMITS_IN_USE = """
 import json
 from app import worker
-from app.core import security
+from app.core import retry, security
 from app.core.queue import Queue
 from app.integrations import embeddings
 from app.modules.accounts import service
+from app.modules.knowledge import service as knowledge
+from app.modules.system import tasks
 print(json.dumps({
     "LOGIN_ATTEMPTS_PER_EMAIL": service.LOGIN_LIMIT.attempts,
     "LOGIN_ATTEMPTS_PER_IP": service.LOGIN_IP_LIMIT.attempts,
@@ -40,6 +45,9 @@ print(json.dumps({
     "REPLIES_CONCURRENCY": worker.CONCURRENCY[Queue.REPLIES],
     "INGESTION_CONCURRENCY": worker.CONCURRENCY[Queue.INGESTION],
     "EMBEDDING_THREADS": embeddings.THREADS,
+    "MAX_FAQ_PER_TENANT": knowledge.MAX_FAQ,
+    "JOB_RETRIES": retry.MAX_RETRIES,
+    "FINISHED_JOBS_DAYS": tasks.FINISHED_JOBS_HOURS / 24,
 }))
 """
 

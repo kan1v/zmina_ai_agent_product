@@ -63,4 +63,4 @@ Python 3.12 через `uv` (системный 3.15 не использоват
 
 Модель векторов: `bge-m3` через ONNX Runtime, файлы в `.models/` (2,3 ГБ, не в git), скачивает `docker compose up models`. Код — `backend/app/integrations/`.
 
-Сейчас: этап 2, план в `docs/plans/2026-12-24-stage-2-knowledge.md`. Шаг 2.1 «Векторы» готов, следующий — 2.2 «FAQ».
+Сейчас: этап 2, план в `docs/plans/2026-12-24-stage-2-knowledge.md`. Шаги 2.1 «Векторы» и 2.2 «FAQ» готовы, следующий — 2.3 «Файлы».
