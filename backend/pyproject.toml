@@ -7,12 +7,16 @@ dependencies = [
     "alembic>=1.20.1",
     "argon2-cffi>=25.1.0",
     "fastapi>=0.168.4",
+    "huggingface-hub>=2.8.0",
+    "numpy>=2.5.5",
+    "onnxruntime>=1.32.0",
     "procrastinate[alembic]>=3.12.0",
     "psycopg[binary,pool]>=3.3.10",
     "pydantic-settings>=2.16.4",
     "pydantic[email]>=2.14.4",
     "sqlalchemy[asyncio]>=2.1.10",
     "structlog>=26.1.0",
+    "tokenizers>=1.0.1",
     "uvicorn>=0.58.0",
 ]
 
@@ -30,8 +34,13 @@ filterwarnings = ["error"]
 
 [tool.mypy]
 strict = true
-files = ["app", "tests"]
+files = ["app", "scripts", "tests"]
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+# Бібліотека не описує своїх типів.
+module = "onnxruntime"
+ignore_missing_imports = true
 
 [tool.ruff]
 line-length = 100

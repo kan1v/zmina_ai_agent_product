@@ -19,6 +19,7 @@ LIMITS = {
     "MAX_HASHES": 41,
     "REPLIES_CONCURRENCY": 22,
     "INGESTION_CONCURRENCY": 5,
+    "EMBEDDING_THREADS": 3,
 }
 
 PRINT_LIMITS_IN_USE = """
@@ -26,6 +27,7 @@ import json
 from app import worker
 from app.core import security
 from app.core.queue import Queue
+from app.integrations import embeddings
 from app.modules.accounts import service
 print(json.dumps({
     "LOGIN_ATTEMPTS_PER_EMAIL": service.LOGIN_LIMIT.attempts,
@@ -37,6 +39,7 @@ print(json.dumps({
     "MAX_HASHES": security.MAX_HASHES,
     "REPLIES_CONCURRENCY": worker.CONCURRENCY[Queue.REPLIES],
     "INGESTION_CONCURRENCY": worker.CONCURRENCY[Queue.INGESTION],
+    "EMBEDDING_THREADS": embeddings.THREADS,
 }))
 """
 

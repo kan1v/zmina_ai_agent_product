@@ -16,6 +16,7 @@ x-backend: &backend
     POSTGRES_DB: ${POSTGRES_DB}
     POSTGRES_USER: ${POSTGRES_USER}
     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    MODELS_DIR: /models
 
 services:
   db:
@@ -46,6 +47,17 @@ services:
       db:
         condition: service_healthy
 
+  # Завантажує модель векторів і завершується. Файли лишаються в .models, тому це один раз.
+  # Паролів не отримує: йому потрібен лише інтернет.
+  models:
+    image: zmina-backend
+    build: ./backend
+    command: python -m app.integrations.download_model /models
+    # Папку .models створює Docker, і на Linux писати в неї може лише root.
+    user: root
+    volumes:
+      - ./.models:/models
+
   api:
     <<: *backend
     restart: unless-stopped
@@ -64,10 +76,14 @@ services:
     <<: *backend
     command: python -m app.worker
     restart: unless-stopped
+    volumes:
+      - ./.models:/models:ro
     # Довше за час, який воркер дає завданням на завершення (25 секунд).
     stop_grace_period: 30s
     depends_on:
       migrate:
+        condition: service_completed_successfully
+      models:
         condition: service_completed_successfully
 
 volumes:

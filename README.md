@@ -9,13 +9,13 @@
 - [План бекенду](docs/plans/2026-12-22-backend-roadmap.md)
 
 ## Запуск
-Потрібен Docker.
+Потрібен Docker, 4 ГБ вільного місця й близько 3 ГБ пам’яті для нього.
 
 1. Скопіюйте налаштування і впишіть у `.env` будь-який `POSTGRES_PASSWORD`:
    ```bash
    cp .env.example .env
    ```
-2. Запустіть базу, міграції, API і воркер:
+2. Запустіть базу, міграції, API і воркер. Першого разу завантажиться модель векторів, близько 2,3 ГБ:
    ```bash
    docker compose up --build
    ```
@@ -30,6 +30,8 @@ docker compose up -d --wait db
 ```bash
 cd backend && uv run pytest
 ```
+Перевірки справжньої моделі векторів пропускаються, доки її не завантажено (`docker compose up models`).
+
 Перевірка стилю й типів:
 ```bash
 cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy

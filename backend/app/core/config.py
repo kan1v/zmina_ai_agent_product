@@ -45,6 +45,10 @@ class Settings(BaseSettings):
     replies_concurrency: PositiveInt = 20
     ingestion_concurrency: PositiveInt = 2
 
+    # Скільки ядер процесора займає модель векторів.
+    embedding_threads: PositiveInt = 4
+    models_dir: Path = BACKEND_DIR.parent / ".models"
+
     @property
     def is_local(self) -> bool:
         return self.environment == "local"
