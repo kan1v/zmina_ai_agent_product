@@ -62,7 +62,7 @@ def review_all(repo):
 def test_unreviewed_code_blocks_and_names_files_and_reviewers(repo):
     answer = stop(repo)
     assert answer["decision"] == "block"
-    for expected in ("tester", "security", "backend/a.py"):
+    for expected in ("tester", "security", "backend/a.py", "уровень"):
         assert expected in answer["reason"]
 
 
