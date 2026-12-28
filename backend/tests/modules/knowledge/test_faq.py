@@ -16,7 +16,7 @@ from app.modules.knowledge import service
 from app.modules.knowledge.models import FaqEntry
 from app.modules.system.tasks import retry_stalled
 from tests.conftest import Jobs
-from tests.modules.knowledge.conftest import FakeEmbedder, RunJobs, change_jobs
+from tests.modules.conftest import FakeEmbedder, RunJobs, change_jobs
 
 DELIVERY = {"question": "Скільки коштує доставка?", "answer": "Новою поштою — 80 грн."}
 

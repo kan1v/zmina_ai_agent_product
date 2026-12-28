@@ -5,12 +5,12 @@ from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.processing import ProcessingStatus
 from app.modules.knowledge.models import (
     Chunk,
     Document,
     DocumentFailure,
     FaqEntry,
-    ProcessingStatus,
 )
 
 

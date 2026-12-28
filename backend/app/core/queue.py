@@ -1,6 +1,7 @@
 from enum import StrEnum
 from time import time
 from typing import Any
+from uuid import UUID
 
 from procrastinate import App, PsycopgConnector
 from procrastinate.jobs import LockMode
@@ -72,3 +73,25 @@ async def enqueue(
         connection=raw_connection.driver_connection,
     )
     return await deferrer.defer_async(**task_kwargs)
+
+
+async def enqueue_ingestion(
+    session: AsyncSession, task_name: str, tenant_id: UUID, *, waiting: int, **ids: str
+) -> None:
+    """Ставить довге завдання бізнесу так, щоб великий бізнес не затримував малий.
+
+    waiting — скільки інших завдань цього бізнесу вже чекає.
+    """
+    await enqueue(
+        session,
+        task_name,
+        queue=Queue.INGESTION,
+        # Один бізнес займає одне місце у воркері, решта дістається іншим.
+        lock=f"ingestion:{tenant_id}",
+        # Завдання, яке чекає на повтор, не затримує інші завдання бізнесу.
+        lock_mode=LockMode.MUTEX,
+        # Одне запитання малого бізнесу не стоїть за сотнями чужих.
+        priority=fair_priority(waiting),
+        tenant_id=str(tenant_id),
+        **ids,
+    )

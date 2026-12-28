@@ -52,6 +52,10 @@ class Settings(BaseSettings):
     # Захист від зловживань: кожен запис займає воркер і місце в базі.
     max_faq_per_tenant: PositiveInt = 500
     max_documents_per_tenant: PositiveInt = 100
+    max_products_per_tenant: PositiveInt = 5000
+    # Скільки процесів читають прайси і скільки прайсів можуть читатися й чекати.
+    price_list_processes: PositiveInt = 2
+    max_price_lists: PositiveInt = 10
     max_file_mb: PositiveInt = 10
     max_document_chars: PositiveInt = 500_000
 

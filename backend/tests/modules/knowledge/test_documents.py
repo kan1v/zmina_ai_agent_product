@@ -17,7 +17,7 @@ from app.modules.knowledge.models import Chunk, Document, DocumentFailure
 from app.modules.knowledge.schemas import FAILURE_MESSAGES
 from tests.conftest import Jobs
 from tests.integrations import files
-from tests.modules.knowledge.conftest import FakeEmbedder, RunJobs, change_jobs
+from tests.modules.conftest import FakeEmbedder, RunJobs, change_jobs
 
 RULES = "Повернення протягом 14 днів.\n\nДоставка — 80 ₴."
 

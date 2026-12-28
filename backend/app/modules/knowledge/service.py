@@ -1,20 +1,20 @@
 import asyncio
 import re
-import unicodedata
 from hashlib import sha256
 from uuid import UUID
 
-from procrastinate.jobs import LockMode
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.errors import ConflictError, NotFoundError, TooLargeError
-from app.core.queue import Queue, enqueue, fair_priority
+from app.core.processing import ProcessingStatus
+from app.core.queue import enqueue_ingestion
+from app.core.text import one_line
 from app.integrations.embeddings import get_embedder
 from app.integrations.text_extraction import ExtractionError, Limits, extract_text
 from app.modules.knowledge import repository
 from app.modules.knowledge.chunking import split_text
-from app.modules.knowledge.models import Document, DocumentFailure, FaqEntry, ProcessingStatus
+from app.modules.knowledge.models import Document, DocumentFailure, FaqEntry
 
 MAX_FAQ = get_settings().max_faq_per_tenant
 FAQ_PAGE = 100
@@ -213,12 +213,7 @@ async def mark_document_failed(
 def _clean_name(name: str | None) -> str:
     """Назва для показу: без шляху, службових символів і зайвої довжини."""
     last_part = re.split(r"[/\\]", name or "")[-1]
-    visible = "".join(
-        " " if character.isspace() else character
-        for character in last_part
-        if character.isspace() or not unicodedata.category(character).startswith("C")
-    )
-    return " ".join(visible.split())[:MAX_NAME_LENGTH].strip() or "Без назви"
+    return one_line(last_part)[:MAX_NAME_LENGTH].strip() or "Без назви"
 
 
 async def _enqueue_document(session: AsyncSession, tenant_id: UUID, document_id: UUID) -> None:
@@ -236,19 +231,7 @@ async def _enqueue(
     session: AsyncSession, task_name: str, tenant_id: UUID, item_id: UUID, **ids: str
 ) -> None:
     waiting = await repository.count_other_processing(session, tenant_id, item_id)
-    await enqueue(
-        session,
-        task_name,
-        queue=Queue.INGESTION,
-        # Один бізнес займає одне місце у воркері, решта дістається іншим.
-        lock=f"ingestion:{tenant_id}",
-        # Завдання, яке чекає на повтор, не затримує інші завдання бізнесу.
-        lock_mode=LockMode.MUTEX,
-        # Одне запитання малого бізнесу не стоїть за сотнями чужих.
-        priority=fair_priority(waiting),
-        tenant_id=str(tenant_id),
-        **ids,
-    )
+    await enqueue_ingestion(session, task_name, tenant_id, waiting=waiting, **ids)
 
 
 def _faq_not_found() -> NotFoundError:

@@ -23,6 +23,9 @@ LIMITS = {
     "MAX_FAQ_PER_TENANT": 501,
     "MAX_DOCUMENTS_PER_TENANT": 101,
     "MAX_FILE_MB": 11,
+    "MAX_PRODUCTS_PER_TENANT": 5001,
+    "PRICE_LIST_PROCESSES": 3,
+    "MAX_PRICE_LISTS": 9,
     "MAX_DOCUMENT_CHARS": 500_001,
     "EXTRACTION_SECONDS": 61,
     "EXTRACTION_MEMORY_MB": 513,
@@ -37,6 +40,8 @@ from app.core import retry, security
 from app.core.queue import Queue
 from app.integrations import embeddings
 from app.modules.accounts import service
+from app.modules.catalog import price_list_reader
+from app.modules.catalog import service as catalog
 from app.modules.knowledge import service as knowledge
 from app.modules.system import tasks
 print(json.dumps({
@@ -53,6 +58,9 @@ print(json.dumps({
     "MAX_FAQ_PER_TENANT": knowledge.MAX_FAQ,
     "MAX_DOCUMENTS_PER_TENANT": knowledge.MAX_DOCUMENTS,
     "MAX_FILE_MB": knowledge.MAX_FILE_BYTES / 1024 / 1024,
+    "MAX_PRODUCTS_PER_TENANT": catalog.MAX_PRODUCTS,
+    "PRICE_LIST_PROCESSES": price_list_reader.PROCESSES,
+    "MAX_PRICE_LISTS": price_list_reader.MAX_FILES,
     "MAX_DOCUMENT_CHARS": knowledge.EXTRACTION_LIMITS.max_chars,
     "EXTRACTION_SECONDS": knowledge.EXTRACTION_LIMITS.seconds,
     "EXTRACTION_MEMORY_MB": knowledge.EXTRACTION_LIMITS.memory_mb,

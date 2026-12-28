@@ -3,7 +3,8 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, computed_field
 
 from app.core.fields import LongLine, Paragraphs
-from app.modules.knowledge.models import DocumentFailure, ProcessingStatus
+from app.core.processing import ProcessingStatus
+from app.modules.knowledge.models import DocumentFailure
 
 
 class CreateFaqRequest(BaseModel):

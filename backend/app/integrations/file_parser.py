@@ -3,7 +3,6 @@
 Отримує файл на вхід, віддає текст. Налаштувань і бази не бачить.
 """
 
-import codecs
 import io
 import re
 import resource
@@ -20,13 +19,12 @@ from docx.oxml.xmlchemy import BaseOxmlElement
 from pypdf import PdfReader
 from pypdf.errors import FileNotDecryptedError
 
+from app.core.text import decode_text, remove_invisible
 from app.integrations.text_extraction import PROBLEM_EXIT_CODE, ExtractionError, Problem
 
 # Великий DOCX займає в розгорнутому вигляді кілька десятків мегабайтів.
 MAX_UNPACKED_BYTES = 100 * 1024 * 1024
 OLD_OFFICE = bytes.fromhex("d0cf11e0a1b11ae1")
-# У звичайному тексті таких символів немає, а в картинках і програмах є завжди.
-BINARY = re.compile(r"[\x00-\x08\x0e-\x1f]")
 
 # Розмітка DOCX.
 PARAGRAPH, TABLE, TEXT = qn("w:p"), qn("w:tbl"), qn("w:t")
@@ -62,12 +60,7 @@ def clean(text: str) -> str:
     """Прибирає службові символи й зайві пробіли. Між абзацами лишає один порожній рядок."""
     text = unicodedata.normalize("NFC", text)
     text = re.sub(r"\r\n?|[\f\v\x85\u2028\u2029]", "\n", text)
-    # Категорії C: керівні, невидимі й ті, що перевертають текст. База деяких і не прийме.
-    text = "".join(
-        character
-        for character in text
-        if character in "\n\t" or not unicodedata.category(character).startswith("C")
-    )
+    text = remove_invisible(text)
     text = re.sub(r"[^\S\n]+", " ", text)
     text = re.sub(r" ?\n ?", "\n", text)
     return re.sub(r"\n{3,}", "\n\n", text).strip()
@@ -150,20 +143,10 @@ def _items(parent: BaseOxmlElement, tag: str) -> Iterator[BaseOxmlElement]:
 
 
 def _txt(content: bytes) -> Iterator[str]:
-    if content.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
-        encodings = ["utf-16"]
-    else:
-        # Старі програми Windows зберігають українською саме в cp1251.
-        encodings = ["utf-8-sig", "cp1251"]
-    for encoding in encodings:
-        try:
-            text = content.decode(encoding)
-        except UnicodeDecodeError:
-            continue
-        if not BINARY.search(text):
-            yield text
-            return
-    raise ExtractionError(Problem.UNSUPPORTED)
+    text = decode_text(content)
+    if text is None:
+        raise ExtractionError(Problem.UNSUPPORTED)
+    yield text
 
 
 def _limit_resources(seconds: int, memory_mb: int) -> None:

@@ -6,7 +6,6 @@ from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
-    Enum,
     ForeignKey,
     Index,
     LargeBinary,
@@ -16,14 +15,9 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.db import Base
+from app.core.db import Base, one_of
+from app.core.processing import ProcessingStatus
 from app.integrations.embeddings import EMBEDDING_SIZE
-
-
-class ProcessingStatus(StrEnum):
-    PROCESSING = "processing"
-    READY = "ready"
-    FAILED = "failed"
 
 
 class DocumentFailure(StrEnum):
@@ -36,17 +30,6 @@ class DocumentFailure(StrEnum):
     TOO_LONG = "too_long"
     TOO_HEAVY = "too_heavy"
     INTERNAL = "internal"
-
-
-def one_of(values: type[StrEnum], name: str) -> Enum:
-    """Колонка, у якій база дозволяє лише ці значення."""
-    return Enum(
-        values,
-        name=name,
-        native_enum=False,
-        create_constraint=True,
-        values_callable=lambda members: [member.value for member in members],
-    )
 
 
 class FaqEntry(Base):
