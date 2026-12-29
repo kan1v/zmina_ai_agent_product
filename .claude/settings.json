@@ -35,7 +35,7 @@
           {
             "type": "command",
             "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/review_gate.py\"",
-            "timeout": 120,
+            "timeout": 240,
             "statusMessage": "Проверяю код"
           }
         ]

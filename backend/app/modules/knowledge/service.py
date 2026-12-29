@@ -1,5 +1,6 @@
 import asyncio
 import re
+from datetime import timedelta
 from hashlib import sha256
 from uuid import UUID
 
@@ -9,10 +10,12 @@ from app.core.config import get_settings
 from app.core.errors import ConflictError, NotFoundError, TooLargeError
 from app.core.processing import ProcessingStatus
 from app.core.queue import enqueue_ingestion
+from app.core.rate_limit import Limit, count_attempt
 from app.core.text import one_line
 from app.integrations.embeddings import get_embedder
 from app.integrations.text_extraction import ExtractionError, Limits, extract_text
-from app.modules.knowledge import repository
+from app.integrations.web_address import readable_site_name, site_name
+from app.modules.knowledge import repository, site_reading
 from app.modules.knowledge.chunking import split_text
 from app.modules.knowledge.models import Document, DocumentFailure, FaqEntry
 
@@ -26,6 +29,7 @@ EXTRACTION_LIMITS = Limits(
     memory_mb=get_settings().extraction_memory_mb,
     max_chars=get_settings().max_document_chars,
 )
+ADD_SITE_LIMIT = Limit("add_site", get_settings().sites_per_hour, timedelta(hours=1))
 DOCUMENTS_PAGE = 100
 MAX_NAME_LENGTH = 200
 # Скільки фрагментів рахуємо, перш ніж пропустити вперед інших.
@@ -126,11 +130,7 @@ async def create_document(
         raise TooLargeError("file_too_large", f"Файл завеликий. Можна до {limit} МБ")
 
     content_hash = sha256(content).hexdigest()
-    # Невдалий файл завантажують ще раз: новий займає його місце.
-    await repository.delete_failed_document(session, tenant_id, content_hash=content_hash)
-    if await repository.count_documents(session, tenant_id) >= MAX_DOCUMENTS:
-        raise ConflictError("documents_limit", f"Можна зберегти до {MAX_DOCUMENTS} файлів")
-
+    await _make_room(session, tenant_id, content_hash)
     document = await repository.create_document(
         session, tenant_id, name=_clean_name(name), content=content, content_hash=content_hash
     )
@@ -139,6 +139,30 @@ async def create_document(
     await _enqueue_document(session, tenant_id, document.id)
     await session.commit()
     return document
+
+
+async def create_site(session: AsyncSession, tenant_id: UUID, *, url: str) -> Document:
+    """Сайт — це документ, який складається зі сторінок. url уже перевірений."""
+    await count_attempt(session, ADD_SITE_LIMIT, str(tenant_id))
+    await session.commit()
+
+    content_hash = sha256(f"site:{site_name(url)}".encode()).hexdigest()
+    await _make_room(session, tenant_id, content_hash)
+    site = await repository.create_site(
+        session, tenant_id, name=readable_site_name(url), url=url, content_hash=content_hash
+    )
+    if site is None:
+        raise ConflictError("site_exists", "Цей сайт уже додано")
+    await _enqueue_document(session, tenant_id, site.id)
+    await session.commit()
+    return site
+
+
+async def _make_room(session: AsyncSession, tenant_id: UUID, content_hash: str) -> None:
+    """Невдалий файл або сайт додають ще раз: новий займає його місце."""
+    await repository.delete_failed_document(session, tenant_id, content_hash=content_hash)
+    if await repository.count_documents(session, tenant_id) >= MAX_DOCUMENTS:
+        raise ConflictError("documents_limit", f"Можна зберегти до {MAX_DOCUMENTS} файлів і сайтів")
 
 
 async def list_documents(
@@ -154,7 +178,7 @@ async def delete_document(session: AsyncSession, tenant_id: UUID, document_id: U
 
 
 async def process_document(session: AsyncSession, tenant_id: UUID, document_id: UUID) -> None:
-    """Розбирає файл і рахує вектори. Після збою продовжує з того місця, де зупинився."""
+    """Читає файл або сайт і рахує вектори. Після збою продовжує з того місця, де зупинився."""
     document = await repository.get_document(session, tenant_id, document_id)
     # Файл видалили, або його вже обробило інше завдання.
     if document is None or document.status != ProcessingStatus.PROCESSING:
@@ -162,6 +186,20 @@ async def process_document(session: AsyncSession, tenant_id: UUID, document_id: 
     content = await repository.get_document_content(session, tenant_id, document_id)
     # Звільняє з'єднання з базою на час довгої роботи. Так само робимо і нижче.
     await session.commit()
+
+    if document.url is not None:
+        try:
+            finished = await site_reading.read_turn(
+                session, tenant_id, document_id, start=document.url
+            )
+        except site_reading.SiteError as error:
+            await mark_document_failed(session, tenant_id, document_id, error.failure)
+            return
+        if not finished:
+            # Стаємо в кінець черги, щоб великий сайт не затримував інших.
+            await _enqueue_document(session, tenant_id, document_id)
+            await session.commit()
+            return
 
     if content is not None:
         try:

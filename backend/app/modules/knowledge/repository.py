@@ -11,6 +11,7 @@ from app.modules.knowledge.models import (
     Document,
     DocumentFailure,
     FaqEntry,
+    SitePage,
 )
 
 
@@ -199,13 +200,28 @@ async def replace_content_with_chunks(
         .values(content=None)
         .returning(Document.id)
     )
-    if replaced is None:
-        return
+    if replaced is not None:
+        await add_chunks(session, tenant_id, document_id, [(None, text) for text in texts])
+
+
+async def add_chunks(
+    session: AsyncSession,
+    tenant_id: UUID,
+    document_id: UUID,
+    chunks: Sequence[tuple[str | None, str]],
+) -> None:
+    """Кожен фрагмент — це адреса сторінки, якщо вона є, і текст."""
     await session.execute(
         insert(Chunk),
         [
-            {"tenant_id": tenant_id, "document_id": document_id, "position": number, "text": text}
-            for number, text in enumerate(texts)
+            {
+                "tenant_id": tenant_id,
+                "document_id": document_id,
+                "position": number,
+                "url": url,
+                "text": text,
+            }
+            for number, (url, text) in enumerate(chunks)
         ],
     )
 
@@ -254,7 +270,7 @@ async def mark_document_ready(session: AsyncSession, tenant_id: UUID, document_i
 async def mark_document_failed(
     session: AsyncSession, tenant_id: UUID, document_id: UUID, failure: DocumentFailure
 ) -> None:
-    """Прибирає і файл, і фрагменти: пошук не повинен знаходити пів документа."""
+    """Прибирає файл, сторінки й фрагменти: пошук не повинен знаходити пів документа."""
     failed = await session.scalar(
         update(Document)
         .where(
@@ -266,6 +282,125 @@ async def mark_document_failed(
         .returning(Document.id)
     )
     if failed is not None:
+        for table in (Chunk, SitePage):
+            await session.execute(
+                delete(table).where(table.tenant_id == tenant_id, table.document_id == document_id)
+            )
+
+
+async def create_site(
+    session: AsyncSession, tenant_id: UUID, *, name: str, url: str, content_hash: str
+) -> Document | None:
+    """Сайт і його перша сторінка, яку ще треба прочитати. None, якщо такий сайт уже є."""
+    document = await session.scalar(
+        postgres_insert(Document)
+        .values(tenant_id=tenant_id, name=name, url=url, pages=0, size=0, content_hash=content_hash)
+        .on_conflict_do_nothing(index_elements=[Document.tenant_id, Document.content_hash])
+        .returning(Document)
+    )
+    if document is not None:
+        await add_found_pages(session, tenant_id, document.id, [url], max_found=1)
+    return document
+
+
+async def lock_document(session: AsyncSession, tenant_id: UUID, document_id: UUID) -> bool:
+    """До commit() документ ніхто не видалить і не змінить. False, якщо його вже немає."""
+    query = select(Document.id).where(Document.tenant_id == tenant_id, Document.id == document_id)
+    return await session.scalar(query.with_for_update()) is not None
+
+
+async def next_site_page(
+    session: AsyncSession,
+    tenant_id: UUID,
+    document_id: UUID,
+    *,
+    max_pages: int,
+    max_chars: int,
+) -> str | None:
+    """Адреса, яку читати далі: коротші першими. None, якщо сторінок більше немає або досить.
+
+    max_pages — скільки вдалих. Разом із битими посиланнями пробуємо вдвічі більше.
+    """
+    ours = (SitePage.tenant_id == tenant_id, SitePage.document_id == document_id)
+    read = await session.execute(
+        select(
+            func.count(),
+            func.count(SitePage.text),
+            func.coalesce(func.sum(func.length(SitePage.text)), 0),
+        ).where(*ours, SitePage.is_read)
+    )
+    tried, pages, chars = read.one()
+    if tried >= max_pages * 2 or pages >= max_pages or chars >= max_chars:
+        return None
+    return await session.scalar(
+        select(SitePage.url)
+        .where(*ours, SitePage.is_read.is_(False))
+        .order_by(func.length(SitePage.url), SitePage.url)
+        .limit(1)
+    )
+
+
+async def save_site_page(
+    session: AsyncSession, tenant_id: UUID, document_id: UUID, *, url: str, text: str | None
+) -> bool:
+    """Позначає сторінку прочитаною, навіть якщо її не було в списку. False, якщо вже читали."""
+    values = postgres_insert(SitePage).values(
+        tenant_id=tenant_id, document_id=document_id, url=url, is_read=True, text=text
+    )
+    saved = await session.scalar(
+        values.on_conflict_do_update(
+            index_elements=[SitePage.document_id, SitePage.url],
+            set_={"is_read": True, "text": values.excluded.text},
+            where=SitePage.is_read.is_(False),
+        ).returning(SitePage.url)
+    )
+    return saved is not None
+
+
+async def add_found_pages(
+    session: AsyncSession,
+    tenant_id: UUID,
+    document_id: UUID,
+    urls: Sequence[str],
+    *,
+    max_found: int,
+) -> None:
+    """Запам'ятовує нові адреси, поки всіх разом не більше max_found."""
+    known = await session.scalar(
+        select(func.count())
+        .select_from(SitePage)
+        .where(SitePage.tenant_id == tenant_id, SitePage.document_id == document_id)
+    )
+    new = urls[: max(0, max_found - (known or 0))]
+    if new:
         await session.execute(
-            delete(Chunk).where(Chunk.tenant_id == tenant_id, Chunk.document_id == document_id)
+            postgres_insert(SitePage).on_conflict_do_nothing(),
+            [
+                {"tenant_id": tenant_id, "document_id": document_id, "url": url, "is_read": False}
+                for url in new
+            ],
         )
+
+
+async def count_read_page(
+    session: AsyncSession, tenant_id: UUID, document_id: UUID, *, size: int
+) -> None:
+    await session.execute(
+        update(Document)
+        .where(Document.tenant_id == tenant_id, Document.id == document_id)
+        .values(pages=Document.pages + 1, size=Document.size + size)
+    )
+
+
+async def take_site_pages(
+    session: AsyncSession, tenant_id: UUID, document_id: UUID
+) -> list[tuple[str, str]]:
+    """Забирає всі сторінки: адресу й текст, коротші адреси першими."""
+    rows = await session.execute(
+        delete(SitePage)
+        .where(SitePage.tenant_id == tenant_id, SitePage.document_id == document_id)
+        .returning(SitePage.url, SitePage.text)
+    )
+    return sorted(
+        ((row.url, row.text or "") for row in rows), key=lambda page: (len(page[0]), page[0])
+    )

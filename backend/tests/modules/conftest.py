@@ -59,11 +59,14 @@ def embedder(monkeypatch: pytest.MonkeyPatch) -> FakeEmbedder:
 def run_jobs(jobs: Jobs) -> RunJobs:
     """Запускає справжній воркер, поки в черзі є робота, яку вже час виконувати."""
 
+    # Час повернутого завдання ставить Python, а порівнює база в Docker. Її годинник буває
+    # на кілька мілісекунд позаду, тому завдання «за мить» теж вважаємо роботою.
     async def has_work() -> bool:
         async with engine.connect() as connection:
             query = (
                 "SELECT count(*) FROM procrastinate_jobs"
-                " WHERE status = 'todo' AND (scheduled_at IS NULL OR scheduled_at <= now())"
+                " WHERE status = 'todo'"
+                " AND (scheduled_at IS NULL OR scheduled_at <= now() + interval '1 second')"
             )
             return bool(await connection.scalar(text(query)))
 

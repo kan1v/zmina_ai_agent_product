@@ -12,7 +12,8 @@ from app.core.db import session_factory
 from app.core.queue import Queue
 from app.core.retry import MAX_RETRIES
 from app.integrations.text_extraction import Limits, Problem
-from app.modules.knowledge import service
+from app.integrations.website import PageProblem
+from app.modules.knowledge import service, site_reading
 from app.modules.knowledge.models import Chunk, Document, DocumentFailure
 from app.modules.knowledge.schemas import FAILURE_MESSAGES
 from tests.conftest import Jobs
@@ -76,6 +77,8 @@ async def test_file_becomes_chunks_with_vectors_in_the_background(
     assert created == {
         "id": created["id"],
         "name": "Умови.txt",
+        "url": None,
+        "pages": None,
         "size": len(RULES.encode()),
         "status": "processing",
         "failure": None,
@@ -169,7 +172,10 @@ async def test_bad_file_shows_the_reason_and_is_not_repeated(
 
 
 def test_every_reason_is_explained_to_the_person() -> None:
-    assert {problem.value for problem in Problem} | {"internal"} == set(DocumentFailure)
+    in_files = {DocumentFailure(problem) for problem in Problem}
+    in_sites = {*site_reading.FAILURES.values(), DocumentFailure.SITE_EMPTY}
+    assert set(site_reading.FAILURES) == set(PageProblem)
+    assert in_files | in_sites | {DocumentFailure.INTERNAL} == set(DocumentFailure)
     assert set(FAILURE_MESSAGES) == set(DocumentFailure)
 
 

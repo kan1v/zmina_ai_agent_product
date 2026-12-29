@@ -1,6 +1,7 @@
 """Запуск: cd backend && uv run pytest ../.claude/hooks -c /dev/null"""
 
 import json
+import os
 import subprocess
 import sys
 import time
@@ -179,11 +180,25 @@ def test_broken_state_file_means_nothing_is_reviewed(repo):
 
 
 def test_hanging_check_is_killed_with_its_children(repo, monkeypatch):
-    monkeypatch.setattr(review_gate, "CHECKS", {"довга": ["sh", "-c", "sleep 5 & wait"]})
-    monkeypatch.setattr(review_gate, "CHECK_TIMEOUT_SECONDS", 0.3)
+    child = repo / "child"
+    hanging = ["sh", "-c", f"sleep 5 & echo $! > '{child}'; wait"]
+    monkeypatch.setattr(review_gate, "CHECKS", {"довга": hanging})
+    monkeypatch.setattr(review_gate, "CHECKS_SECONDS", 0.5)
+    assert "[довга]" in stop(repo)["reason"]
+    with pytest.raises(ProcessLookupError):
+        for _ in range(40):  # до двух секунд: система убирает убитый процесс не мгновенно
+            os.kill(int(child.read_text()), 0)
+            time.sleep(0.05)
+
+
+def test_checks_share_one_time_limit(repo, monkeypatch):
+    """Иначе вместе они не уложатся в лимит самого hook, и код останется непроверенным."""
+    monkeypatch.setattr(review_gate, "CHECKS", {name: ["sleep", "5"] for name in ("1", "2", "3")})
+    monkeypatch.setattr(review_gate, "CHECKS_SECONDS", 0.5)
     started = time.monotonic()
-    assert "довга" in stop(repo)["reason"]
-    assert time.monotonic() - started < 3
+    reason = stop(repo)["reason"]
+    assert time.monotonic() - started < 1
+    assert all(f"[{name}] не успело" in reason for name in ("1", "2", "3"))
 
 
 @pytest.mark.parametrize(("active", "field"), [(False, "reason"), (True, "systemMessage")])

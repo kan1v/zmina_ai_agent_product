@@ -21,7 +21,7 @@ from app.integrations.embeddings import EMBEDDING_SIZE
 
 
 class DocumentFailure(StrEnum):
-    """Чому файл не вдалося обробити. Усі причини, крім останньої, — у самому файлі."""
+    """Чому файл або сайт не вдалося обробити. INTERNAL — помилка наша, решта — ні."""
 
     UNSUPPORTED = "unsupported"
     PASSWORD = "password"  # noqa: S105  # назва причини, а не пароль
@@ -29,6 +29,10 @@ class DocumentFailure(StrEnum):
     NO_TEXT = "no_text"
     TOO_LONG = "too_long"
     TOO_HEAVY = "too_heavy"
+    SITE_UNAVAILABLE = "site_unavailable"
+    SITE_MOVED = "site_moved"
+    SITE_FORBIDDEN = "site_forbidden"
+    SITE_EMPTY = "site_empty"
     INTERNAL = "internal"
 
 
@@ -65,13 +69,18 @@ class Document(Base):
     __tablename__ = "documents"
     __table_args__ = (
         CheckConstraint("(status = 'failed') = (failure IS NOT NULL)", name="failed_has_reason"),
-        # Той самий файл удруге лише засмітив би пошук однаковими фрагментами.
+        CheckConstraint("(url IS NULL) = (pages IS NULL)", name="site_has_pages"),
+        # Той самий файл або сайт удруге лише засмітив би пошук однаковими фрагментами.
         UniqueConstraint("tenant_id", "content_hash"),
         Index(None, "tenant_id", "id"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.uuidv7())
     tenant_id: Mapped[UUID] = mapped_column(ForeignKey("tenants.id"))
+    # Адреса сайту, з якої починаємо читати. У файлу її немає.
+    url: Mapped[str | None] = mapped_column(Text)
+    # Скільки сторінок сайту прочитано.
+    pages: Mapped[int | None]
     # Лише напис для людини. Шлях із неї не складаємо, тип файлу за нею не визначаємо.
     name: Mapped[str] = mapped_column(Text)
     size: Mapped[int]
@@ -85,6 +94,21 @@ class Document(Base):
     )
     failure: Mapped[DocumentFailure | None] = mapped_column(one_of(DocumentFailure, "failure"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class SitePage(Base):
+    """Сторінка сайту, який зараз читаємо. Коли сайт прочитано, рядки зникають."""
+
+    __tablename__ = "site_pages"
+
+    document_id: Mapped[UUID] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), primary_key=True
+    )
+    url: Mapped[str] = mapped_column(Text, primary_key=True)
+    tenant_id: Mapped[UUID] = mapped_column(ForeignKey("tenants.id"))
+    is_read: Mapped[bool] = mapped_column(default=False)
+    # Порожній і в тих прочитаних, які не вдалося відкрити.
+    text: Mapped[str | None] = mapped_column(Text)
 
 
 class Chunk(Base):
@@ -104,6 +128,8 @@ class Chunk(Base):
     document_id: Mapped[UUID] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"))
     position: Mapped[int]
     text: Mapped[str] = mapped_column(Text)
+    # Сторінка сайту, з якої цей текст.
+    url: Mapped[str | None] = mapped_column(Text)
     embedding: Mapped[list[float] | None] = mapped_column(
         Vector(EMBEDDING_SIZE), deferred=True, deferred_raiseload=True
     )

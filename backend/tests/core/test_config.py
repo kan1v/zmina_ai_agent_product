@@ -27,6 +27,10 @@ LIMITS = {
     "PRICE_LIST_PROCESSES": 3,
     "MAX_PRICE_LISTS": 9,
     "MAX_DOCUMENT_CHARS": 500_001,
+    "SITES_PER_HOUR": 21,
+    "MAX_SITE_PAGES": 51,
+    "MAX_PAGE_MB": 3,
+    "PAGE_SECONDS": 16,
     "EXTRACTION_SECONDS": 61,
     "EXTRACTION_MEMORY_MB": 513,
     "JOB_RETRIES": 6,
@@ -43,6 +47,7 @@ from app.modules.accounts import service
 from app.modules.catalog import price_list_reader
 from app.modules.catalog import service as catalog
 from app.modules.knowledge import service as knowledge
+from app.modules.knowledge import site_reading
 from app.modules.system import tasks
 print(json.dumps({
     "LOGIN_ATTEMPTS_PER_EMAIL": service.LOGIN_LIMIT.attempts,
@@ -62,6 +67,10 @@ print(json.dumps({
     "PRICE_LIST_PROCESSES": price_list_reader.PROCESSES,
     "MAX_PRICE_LISTS": price_list_reader.MAX_FILES,
     "MAX_DOCUMENT_CHARS": knowledge.EXTRACTION_LIMITS.max_chars,
+    "SITES_PER_HOUR": knowledge.ADD_SITE_LIMIT.attempts,
+    "MAX_SITE_PAGES": site_reading.MAX_PAGES,
+    "MAX_PAGE_MB": site_reading.PAGE_LIMITS.max_bytes / 1024 / 1024,
+    "PAGE_SECONDS": site_reading.PAGE_LIMITS.seconds,
     "EXTRACTION_SECONDS": knowledge.EXTRACTION_LIMITS.seconds,
     "EXTRACTION_MEMORY_MB": knowledge.EXTRACTION_LIMITS.memory_mb,
     "JOB_RETRIES": retry.MAX_RETRIES,

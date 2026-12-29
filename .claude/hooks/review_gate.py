@@ -15,8 +15,8 @@ import os
 import signal
 import subprocess
 import sys
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from time import monotonic
 
 REVIEWERS = ("tester", "security")
 
@@ -40,7 +40,9 @@ CHECKS = {
     "тесты": ["uv", "run", "-q", "pytest", "-q"],
     "тесты hook": ["uv", "run", "-q", "pytest", "-q", "-c", "/dev/null", "../.claude/hooks"],
 }
-CHECK_TIMEOUT_SECONDS = 90
+# Вместе на все проверки. Меньше лимита Stop в settings.json (240 с): иначе Claude Code
+# остановил бы сам скрипт, и код молча остался бы непроверенным.
+CHECKS_SECONDS = 210
 MAX_FILES_IN_MESSAGE = 40
 EMPTY = hashlib.sha256(b"").hexdigest()
 
@@ -97,7 +99,9 @@ def after_review(before, seen, read):
 
 
 def run_checks(root):
-    """Запускает проверки одновременно, возвращает текст ошибок."""
+    """Запускает проверки по очереди, чтобы не греть ноутбук. Возвращает текст ошибок."""
+
+    deadline = monotonic() + CHECKS_SECONDS
 
     def run(check):
         name, command = check
@@ -113,17 +117,16 @@ def run_checks(root):
         except OSError as error:
             return f"[{name}] не запустилось: {error}"
         try:
-            output, _ = process.communicate(timeout=CHECK_TIMEOUT_SECONDS)
+            output, _ = process.communicate(timeout=max(0, deadline - monotonic()))
         except subprocess.TimeoutExpired:
             os.killpg(process.pid, signal.SIGKILL)  # uv запускает ещё один процесс, нужны оба
             process.wait()
-            return f"[{name}] не закончилось за {CHECK_TIMEOUT_SECONDS} с"
+            return f"[{name}] не успело: на все проверки {CHECKS_SECONDS} с"
         if process.returncode == 0:
             return None
         return f"[{name}] ошибка:\n{output.strip()[-1500:]}"
 
-    with ThreadPoolExecutor() as pool:
-        return [problem for problem in pool.map(run, CHECKS.items()) if problem]
+    return [problem for check in CHECKS.items() if (problem := run(check))]
 
 
 def on_stop(event, root, state):

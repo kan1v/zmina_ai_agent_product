@@ -7,7 +7,9 @@ dependencies = [
     "alembic>=1.20.1",
     "argon2-cffi>=25.1.0",
     "fastapi>=0.168.4",
+    "httpcore[asyncio]>=1.0.9",
     "huggingface-hub>=2.8.0",
+    "lxml>=6.2.1",
     "numpy>=2.5.5",
     "onnxruntime>=1.32.0",
     "pgvector>=0.5.1",
@@ -42,8 +44,8 @@ files = ["app", "scripts", "tests"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-# Бібліотека не описує своїх типів.
-module = "onnxruntime"
+# Бібліотеки не описують своїх типів.
+module = ["onnxruntime", "lxml.*"]
 ignore_missing_imports = true
 
 [tool.ruff]

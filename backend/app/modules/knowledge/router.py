@@ -11,6 +11,7 @@ from app.modules.knowledge import service
 from app.modules.knowledge.models import Document, FaqEntry
 from app.modules.knowledge.schemas import (
     CreateFaqRequest,
+    CreateSiteRequest,
     DocumentResponse,
     FaqResponse,
     UpdateFaqRequest,
@@ -61,6 +62,12 @@ async def upload_document(file: UploadFile, admin: CurrentAdmin, session: DbSess
     return await service.create_document(
         session, admin.tenant_id, name=file.filename, content=await file.read()
     )
+
+
+@router.post("/sites", status_code=status.HTTP_201_CREATED, response_model=DocumentResponse)
+async def add_site(body: CreateSiteRequest, admin: CurrentAdmin, session: DbSession) -> Document:
+    """Приймає адресу сайту. Сторінки читаємо у фоні, стан видно серед документів."""
+    return await service.create_site(session, admin.tenant_id, url=body.url)
 
 
 @router.get("/documents", response_model=list[DocumentResponse])

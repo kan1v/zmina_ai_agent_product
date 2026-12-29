@@ -1,7 +1,10 @@
-"""Текст із файлу. Розбирає окремий процес: чужий файл може зависнути або з'їсти всю пам'ять."""
+"""Текст із файлу або сторінки. Розбирає окремий процес: чужий вміст може зависнути
+або з'їсти всю пам'ять.
+"""
 
 import asyncio
 import ctypes
+import json
 import os
 import sys
 from dataclasses import astuple, dataclass
@@ -12,6 +15,7 @@ import structlog
 from app.core.config import BACKEND_DIR
 
 PARSER = (sys.executable, "-m", "app.integrations.file_parser")
+PAGE_PARSER = (sys.executable, "-m", "app.integrations.page_parser")
 # З таким кодом процес завершується, коли винен файл. Замість тексту пише причину,
 # а другим рядком — місце помилки, якщо воно відоме.
 PROBLEM_EXIT_CODE = 3
@@ -43,11 +47,30 @@ class Limits:
     max_chars: int
 
 
+@dataclass(frozen=True)
+class PageText:
+    text: str
+    # Повні адреси сторінок того самого сайту, коротші першими.
+    links: list[str]
+
+
 async def extract_text(content: bytes, limits: Limits) -> str:
+    return await _run(PARSER, content, limits)
+
+
+async def extract_page(
+    content: bytes, *, url: str, charset: str | None, limits: Limits
+) -> PageText:
+    """Сторінка HTML. Довший за max_chars текст обрізає. charset — кодування, яке назвав сайт."""
+    return PageText(**json.loads(await _run(PAGE_PARSER, content, limits, url, charset or "")))
+
+
+async def _run(parser: tuple[str, ...], content: bytes, limits: Limits, *details: str) -> str:
     _hide_our_process()
     process = await asyncio.create_subprocess_exec(
-        *PARSER,
+        *parser,
         *map(str, astuple(limits)),
+        *details,
         stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE,
         # Туди бібліотеки пишуть зауваження про файл, іноді разом із його текстом.

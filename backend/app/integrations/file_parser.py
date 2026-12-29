@@ -1,17 +1,9 @@
-"""Розбір PDF, DOCX і TXT. Це окремий процес, його запускає text_extraction.
-
-Отримує файл на вхід, віддає текст. Налаштувань і бази не бачить.
-"""
+"""Розбір PDF, DOCX і TXT. Це окремий процес, його запускає text_extraction."""
 
 import io
-import re
-import resource
 import sys
-import traceback
-import unicodedata
 import zipfile
 from collections.abc import Iterable, Iterator
-from pathlib import Path
 
 import docx
 from docx.oxml.ns import qn
@@ -19,8 +11,9 @@ from docx.oxml.xmlchemy import BaseOxmlElement
 from pypdf import PdfReader
 from pypdf.errors import FileNotDecryptedError
 
-from app.core.text import decode_text, remove_invisible
-from app.integrations.text_extraction import PROBLEM_EXIT_CODE, ExtractionError, Problem
+from app.core.text import clean_paragraphs, decode_text
+from app.integrations.parser_process import run
+from app.integrations.text_extraction import ExtractionError, Problem
 
 # Великий DOCX займає в розгорнутому вигляді кілька десятків мегабайтів.
 MAX_UNPACKED_BYTES = 100 * 1024 * 1024
@@ -50,20 +43,10 @@ def parse(content: bytes, max_chars: int) -> str:
     else:
         parts = _txt(content)
 
-    text = clean("\n\n".join(_no_longer_than(max_chars, parts)))
+    text = clean_paragraphs("\n\n".join(_no_longer_than(max_chars, parts)))
     if not any(character.isalnum() for character in text):
         raise ExtractionError(Problem.NO_TEXT)
     return text
-
-
-def clean(text: str) -> str:
-    """Прибирає службові символи й зайві пробіли. Між абзацами лишає один порожній рядок."""
-    text = unicodedata.normalize("NFC", text)
-    text = re.sub(r"\r\n?|[\f\v\x85\u2028\u2029]", "\n", text)
-    text = remove_invisible(text)
-    text = re.sub(r"[^\S\n]+", " ", text)
-    text = re.sub(r" ?\n ?", "\n", text)
-    return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
 def _no_longer_than(max_chars: int, parts: Iterable[str]) -> Iterator[str]:
@@ -149,33 +132,5 @@ def _txt(content: bytes) -> Iterator[str]:
     yield text
 
 
-def _limit_resources(seconds: int, memory_mb: int) -> None:
-    resource.setrlimit(resource.RLIMIT_CPU, (seconds, seconds))
-    if sys.platform == "linux":  # macOS такого обмеження не має
-        memory = memory_mb * 1024 * 1024
-        resource.setrlimit(resource.RLIMIT_AS, (memory, memory))
-
-
-def _place(error: Exception) -> str:
-    """Де саме впало, для логу. Без тексту помилки: у ньому може бути шматок файлу."""
-    last = traceback.extract_tb(error.__traceback__)[-1]
-    return f"{type(error).__name__} {Path(last.filename).name}:{last.lineno}"
-
-
-def main() -> int:
-    seconds, memory_mb, max_chars = map(int, sys.argv[1:])
-    _limit_resources(seconds, memory_mb)
-    try:
-        output, code = parse(sys.stdin.buffer.read(), max_chars), 0
-    except ExtractionError as error:
-        output, code = error.problem.value, PROBLEM_EXIT_CODE
-    except MemoryError:
-        output, code = Problem.TOO_HEAVY.value, PROBLEM_EXIT_CODE
-    except Exception as error:  # бібліотеки падають на зіпсованих файлах по-різному
-        output, code = f"{Problem.BROKEN.value}\n{_place(error)}", PROBLEM_EXIT_CODE
-    sys.stdout.buffer.write(output.encode())
-    return code
-
-
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run(parse))

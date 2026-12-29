@@ -40,3 +40,13 @@ def remove_invisible(text: str) -> str:
 def one_line(text: str) -> str:
     """Текст в один рядок, без зайвих пробілів і невидимих символів."""
     return " ".join(remove_invisible(unicodedata.normalize("NFC", text)).split())
+
+
+def clean_paragraphs(text: str) -> str:
+    """Прибирає службові символи й зайві пробіли. Між абзацами лишає один порожній рядок."""
+    text = unicodedata.normalize("NFC", text)
+    text = re.sub(r"\r\n?|[\f\v\x85\u2028\u2029]", "\n", text)
+    text = remove_invisible(text)
+    text = re.sub(r"[^\S\n]+", " ", text)
+    text = re.sub(r" ?\n ?", "\n", text)
+    return re.sub(r"\n{3,}", "\n\n", text).strip()

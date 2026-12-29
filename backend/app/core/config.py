@@ -59,6 +59,14 @@ class Settings(BaseSettings):
     max_file_mb: PositiveInt = 10
     max_document_chars: PositiveInt = 500_000
 
+    # Скільки разів на годину бізнес може додавати сайти, разом із невдалими спробами.
+    # Інакше через нас навантажували б чужий сайт.
+    sites_per_hour: PositiveInt = 20
+    # Скільки сторінок одного сайту читаємо і скільки чекаємо на кожну.
+    max_site_pages: PositiveInt = 50
+    max_page_mb: PositiveInt = 2
+    page_seconds: PositiveInt = 15
+
     # Межі для розбору одного файлу. Одночасно їх розбирається до ingestion_concurrency.
     extraction_seconds: PositiveInt = 60
     extraction_memory_mb: PositiveInt = 512

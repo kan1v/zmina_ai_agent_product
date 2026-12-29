@@ -19,6 +19,10 @@ os.environ["MAX_FILE_MB"] = "10"
 os.environ["MAX_PRODUCTS_PER_TENANT"] = "5000"
 os.environ["MAX_PRICE_LISTS"] = "10"
 os.environ["MAX_DOCUMENT_CHARS"] = "500000"
+os.environ["SITES_PER_HOUR"] = "20"
+os.environ["MAX_SITE_PAGES"] = "50"
+os.environ["MAX_PAGE_MB"] = "2"
+os.environ["PAGE_SECONDS"] = "15"
 os.environ["EXTRACTION_SECONDS"] = "60"
 os.environ["EXTRACTION_MEMORY_MB"] = "512"
 os.environ["JOB_RETRIES"] = "4"
@@ -37,7 +41,9 @@ from sqlalchemy import text
 from app.core.config import BACKEND_DIR, get_settings
 from app.core.db import engine
 from app.core.queue import queue_app
+from app.integrations import safe_http
 from app.main import create_app
+from tests.integrations.internet import Internet
 
 # Повертає всі завдання: (черга, стан).
 type Jobs = Callable[[], Awaitable[list[tuple[str, str]]]]
@@ -88,3 +94,14 @@ async def jobs(monkeypatch: pytest.MonkeyPatch) -> Jobs:
             return [(row.queue_name, row.status) for row in rows]
 
     return read_jobs
+
+
+@pytest_asyncio.fixture
+async def internet(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Internet]:
+    """Сайти для тесту. Перевірка адрес справжня, підмінено лише DNS і саме з'єднання."""
+    fake = Internet()
+    server = await fake.start()
+    monkeypatch.setattr(safe_http, "resolve", fake.resolve)
+    monkeypatch.setattr(safe_http, "NETWORK", fake)
+    yield fake
+    server.close()
